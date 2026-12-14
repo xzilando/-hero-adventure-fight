@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hero Adventure Fight</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b1120;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+    }
+
+    .pixel-title {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      letter-spacing: 0.05em;
+    }
+
+    .game-screen {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: none !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+      z-index: 10;
+      overflow: hidden;
+    }
+
+    .game-screen.is-active {
+      display: flex !important;
+      pointer-events: auto !important;
+      visibility: visible !important;
+    }
+
+    .game-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: none !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      background: rgba(5, 9, 18, 0.86);
+      backdrop-filter: blur(6px);
+    }
+
+    .game-overlay.is-open {
+      display: flex !important;
+      pointer-events: auto !important;
+      visibility: visible !important;
+    }
+
+    #landscape-overlay {
+      z-index: 99999;
+      background: linear-gradient(160deg, rgba(10, 17, 34, 0.97) 0%, rgba(18, 28, 54, 0.97) 100%);
+    }
+
+    .modal-layer {
+      z-index: 500;
+    }
+
+    .share-modal-layer {
+      z-index: 900;
+    }
+
+    .arcade-card {
+      background: linear-gradient(180deg, #1e2d4d 0%, #141f36 100%);
+      border: 2px solid #3d568c;
+      border-radius: 16px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .btn-action {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      pointer-events: auto !important;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .btn-action:active:not(:disabled) {
+      transform: translateY(3px) scale(0.98);
+    }
+
+    .btn-action:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      filter: grayscale(0.7);
+    }
+
+    .btn-primary-gold {
+      background: linear-gradient(180deg, #fbbf24 0%, #ea580c 100%);
+      color: #090d16;
+      border: 2px solid #fde68a;
+      box-shadow: 0 5px 0 #7c2d12, 0 10px 22px rgba(234, 88, 12, 0.35);
+    }
+
+    .btn-cyan {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #061326;
+      border: 2px solid #bae6fd;
+      box-shadow: 0 4px 0 #0c4a6e;
+    }
+
+    .btn-emerald {
+      background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+      color: #041812;
+      border: 2px solid #a7f3d0;
+      box-shadow: 0 4px 0 #064e3b;
+    }
+
+    .btn-neutral {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      color: #f8fafc;
+      border: 2px solid #64748b;
+      box-shadow: 0 4px 0 #0f172a;
+    }
+
+    .btn-danger {
+      background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+      color: #ffffff;
+      border: 2px solid #fecdd3;
+      box-shadow: 0 4px 0 #881337;
+    }
+
+    @keyframes rotateHint {
+      0%, 100% { transform: rotate(-18deg); }
+      50% { transform: rotate(18deg); }
+    }
+
+    .rotate-device-anim {
+      animation: rotateHint 1.8s ease-in-out infinite;
+    }
+
+    .heroes-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    @media (max-width: 680px) and (orientation: portrait) {
+      .heroes-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .hero-tile {
+      background: linear-gradient(180deg, #223458 0%, #16223b 100%);
+      border: 2px solid #3e5991;
+      border-radius: 12px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      pointer-events: auto !important;
+      touch-action: manipulation;
+      min-height: 0;
+      overflow: hidden;
+      transition: transform 0.09s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .hero-tile:hover {
+      border-color: #fbbf24;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .hero-tile:active {
+      transform: scale(0.97);
+    }
+
+    #arena-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      image-rendering: pixelated;
+    }
+
+    .hud-layer {
+      position: relative;
+      z-index: 20;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .hud-interactive {
+      pointer-events: auto !important;
+    }
+
+    .pad-btn {
+      width: 56px;
+      height: 46px;
+      border-radius: 11px;
+      background: rgba(15, 23, 42, 0.86);
+      border: 2px solid rgba(148, 163, 184, 0.72);
+      color: #f8fafc;
+      font-weight: 900;
+      font-size: 11px;
+      line-height: 1.05;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 0 rgba(2, 6, 23, 0.88);
+      touch-action: none;
+      cursor: pointer;
+      pointer-events: auto !important;
+    }
+
+    @media (min-width: 768px) {
+      .pad-btn {
+        width: 66px;
+        height: 54px;
+        font-size: 12px;
+      }
+    }
+
+    .pad-btn.is-pressed {
+      background: rgba(56, 189, 248, 0.36);
+      border-color: #7dd3fc;
+      transform: translateY(2px);
+    }
+
+    .skill-pad-btn {
+      position: relative;
+      width: 66px;
+      height: 44px;
+      border-radius: 12px;
+      color: #ffffff;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: none;
+      cursor: pointer;
+      pointer-events: auto !important;
+      box-shadow: 0 4px 0 rgba(2, 6, 23, 0.88);
+      transition: transform 0.08s ease;
+    }
+
+    @media (min-width: 768px) {
+      .skill-pad-btn {
+        width: 78px;
+        height: 50px;
+      }
+    }
+
+    .skill-pad-btn:active:not(.is-cd) {
+      transform: translateY(2px) scale(0.96);
+    }
+
+    .skill-pad-btn.is-cd {
+      filter: grayscale(0.55) brightness(0.75);
+    }
+
+    .attack-pad-btn {
+      position: relative;
+      width: 74px;
+      height: 74px;
+      border-radius: 9999px;
+      color: #090d16;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: none;
+      cursor: pointer;
+      pointer-events: auto !important;
+      background: linear-gradient(180deg, #fde047 0%, #f97316 100%);
+      border: 3px solid #fef08a;
+      box-shadow: 0 5px 0 #7c2d12, 0 8px 18px rgba(0, 0, 0, 0.55);
+      transition: transform 0.07s ease;
+    }
+
+    @media (min-width: 768px) {
+      .attack-pad-btn {
+        width: 86px;
+        height: 86px;
+      }
+    }
+
+    .attack-pad-btn:active:not(.is-cd) {
+      transform: translateY(3px) scale(0.95);
+    }
+
+    .attack-pad-btn.is-cd {
+      filter: grayscale(0.55) brightness(0.75);
+    }
+
+    .skill-cd-mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 13, 22, 0.74);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 900;
+      color: #fde047;
+      pointer-events: none;
+    }
+
+    .skill-cd-mask.show-cd {
+      display: flex;
+    }
+
+    .scroll-area {
+      overflow-y: auto;
+    }
+    .scroll-area::-webkit-scrollbar {
+      width: 6px;
+    }
+    .scroll-area::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="landscape-overlay" class="game-overlay is-open" role="dialog" aria-modal="true" aria-labelledby="ls-heading">
+    <div class="arcade-card w-full max-w-md p-4 sm:p-5 text-center border-amber-400/85">
+      <div class="mx-auto mb-3 w-14 h-14 rounded-2xl bg-amber-400/15 border-2 border-amber-400 flex items-center justify-center rotate-device-anim">
+        <svg class="w-8 h-8 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="6" width="18" height="12" rx="2"></rect>
+          <path d="M8 18v2"></path>
+          <path d="M16 18v2"></path>
+        </svg>
+      </div>
+
+      <div class="inline-block px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/60 text-amber-300 text-[11px] font-extrabold mb-2">
+        PERINGATAN ORIENTASI LANDSCAPE
+      </div>
+
+      <h2 id="ls-heading" class="pixel-title text-sm sm:text-base font-black text-white mb-2">
+        GUNAKAN MODE <span class="text-amber-400">LANDSCAPE</span>
+      </h2>
+
+      <p id="ls-message" class="text-xs sm:text-sm text-slate-200 leading-relaxed mb-3">
+        Putar perangkat ke posisi <strong class="text-sky-300">LANDSCAPE (mendatar)</strong> agar kontrol kiri-kanan, lompat, jongkok, attack, serta skill 1-3 &amp; ULTI tampil penuh dan nyaman ditekan.
+      </p>
+
+      <div id="ls-status-box" class="text-xs font-semibold text-amber-200 bg-slate-950/75 border border-slate-700/90 rounded-xl px-3 py-2 mb-3.5">
+        Mengecek orientasi layar...
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button id="btn-lock-landscape" type="button" class="btn-action btn-cyan flex-1 py-2.5 px-3 text-xs">
+          <span>🔒</span>
+          <span>KUNCI LANDSCAPE</span>
+        </button>
+        <button id="btn-continue-landscape" type="button" class="btn-action btn-primary-gold flex-1 py-2.5 px-3 text-xs">
+          <span>▶</span>
+          <span>LANJUTKAN / TETAP MAIN</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <section id="screen-lobby" class="game-screen is-active flex-col items-center justify-between p-3 sm:p-5">
+    <div class="w-full max-w-4xl flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 bg-slate-900/80 border border-slate-700/80 rounded-xl px-3 py-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        <span class="text-[11px] sm:text-xs font-extrabold text-slate-200">LOBBY UTAMA</span>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap justify-end">
+        <div id="lobby-record-text" class="bg-amber-400/15 border border-amber-400/50 text-amber-300 text-[11px] sm:text-xs font-extrabold px-3 py-1.5 rounded-xl">
+          🏆 REKOR SKOR: 0
+        </div>
+        <button id="btn-lobby-share" type="button" class="btn-action btn-emerald text-[11px] sm:text-xs px-3 py-1.5">
+          <span>🔗</span>
+          <span>BAGIKAN GAME</span>
+        </button>
+        <button id="btn-lobby-landscape-tip" type="button" class="btn-action btn-neutral text-[11px] sm:text-xs px-3 py-1.5">
+          <span>🔄</span>
+          <span>LANDSCAPE</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="w-full max-w-3xl flex flex-col items-center text-center my-auto py-2">
+      <div class="px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/40 text-sky-300 text-[11px] font-bold mb-2">
+        MODE CERITA (5 BAB / 50 WAVE) • MODE TAK TERBATAS • SHOP TIAP 10 WAVE
+      </div>
+
+      <h1 class="pixel-title text-xl sm:text-3xl md:text-4xl font-black text-white drop-shadow-[0_4px_0_rgba(15,23,42,0.95)] mb-2">
+        HERO <span class="text-amber-400">ADVENTURE</span> FIGHT
+      </h1>
+
+      <p class="text-xs sm:text-sm text-slate-300 max-w-xl mb-3.5 px-2">
+        Pilih heromu, tentukan <strong class="text-amber-300">Mode Cerita</strong> (5 bab sampai Wave 50) atau <strong class="text-sky-300">Mode Tak Terbatas</strong>, kumpulkan koin, dan belanja di Shop tiap 10 wave!
+      </p>
+
+      <div class="arcade-card w-full p-2.5 sm:p-3 mb-4">
+        <div id="lobby-roster-strip" class="grid grid-cols-8 gap-1.5 sm:gap-2"></div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button id="btn-start-lobby" type="button" class="btn-action btn-primary-gold pixel-title text-sm sm:text-lg px-10 sm:px-14 py-3.5 sm:py-4">
+          <span>▶</span>
+          <span>MULAI</span>
+        </button>
+        <button id="btn-lobby-share-cta" type="button" class="btn-action btn-emerald text-xs sm:text-sm px-5 py-3.5 sm:py-4">
+          <span>📤</span>
+          <span>BAGIKAN GAME</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="w-full max-w-4xl text-center text-[11px] text-slate-400">
+      Kontrol: Kiri/Kanan (A/D atau ←/→), Lompat (W/↑/Space), Jongkok Hindar Panah Skeleton (S/↓), Attack CD 0.5s (J/Z/Enter), Skill 1-3 (1-3) &amp; ULTI (E/Q/U/4)
+    </div>
+  </section>
+
+  <section id="screen-select" class="game-screen flex-col p-2.5 sm:p-4 gap-2 sm:gap-3">
+    <div class="w-full max-w-6xl mx-auto flex items-center justify-between gap-2 shrink-0">
+      <button id="btn-select-back-lobby" type="button" class="btn-action btn-neutral text-xs px-3 py-2">
+        <span>←</span>
+        <span>LOBBY</span>
+      </button>
+
+      <div class="pixel-title text-xs sm:text-base font-extrabold text-amber-300 bg-slate-900/90 border-2 border-amber-400/50 px-3.5 py-1.5 rounded-xl text-center">
+        PILIH 1 DARI 8 KARAKTER
+      </div>
+
+      <div class="text-[11px] sm:text-xs font-semibold text-slate-300 bg-slate-900/80 border border-slate-700 px-3 py-1.5 rounded-xl hidden sm:block">
+        Ketuk karakter lalu pilih mode
+      </div>
+    </div>
+
+    <div class="w-full max-w-6xl mx-auto flex-1 min-h-0">
+      <div id="select-heroes-grid" class="heroes-grid"></div>
+    </div>
+
+    <div class="w-full max-w-6xl mx-auto text-center text-[11px] text-slate-300 shrink-0">
+      Ketuk karakter untuk membuka konfirmasi &amp; pilihan Mode Cerita / Mode Tak Terbatas
+    </div>
+  </section>
+
+  <section id="screen-battle" class="game-screen">
+    <canvas id="arena-canvas"></canvas>
+
+    <div class="hud-layer flex flex-col justify-between p-2.5 sm:p-3.5">
+      <div class="flex items-start justify-between gap-2">
+        <div class="hud-interactive flex flex-col gap-1.5 max-w-[48%]">
+          <div class="flex items-center gap-2 bg-slate-900/90 border-2 border-slate-700/90 rounded-xl px-2.5 py-1.5 shadow-lg">
+            <canvas id="hud-portrait-canvas" width="28" height="28" class="w-7 h-7 rounded-lg bg-slate-950 border border-slate-700 shrink-0"></canvas>
+            <div class="min-w-[115px] sm:min-w-[168px]">
+              <div class="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-extrabold">
+                <span id="hud-name-label" class="text-amber-300 truncate">KNIGHT</span>
+                <span id="hud-hp-label" class="text-white tabular-nums">130/130</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-600 mt-1">
+                <div id="hud-hp-fill" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-100" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[10px] sm:text-[11px] font-black bg-amber-500/20 text-amber-300 border border-amber-400/50 px-2 py-0.5 rounded-full tabular-nums">
+              🪙 KOIN: <span id="hud-coins-label">0</span>
+            </span>
+            <span id="hud-chapter-badge" class="text-[10px] sm:text-[11px] font-extrabold bg-slate-900/90 text-sky-300 border border-sky-400/40 px-2 py-0.5 rounded-full truncate max-w-[220px]">
+              BAB 1 • HUTAN HIJAU
+            </span>
+          </div>
+
+          <div id="hud-active-buffs" class="flex flex-wrap gap-1"></div>
+        </div>
+
+        <div class="hud-interactive flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+          <div class="bg-slate-900/90 border-2 border-slate-700/90 rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-extrabold text-emerald-300 shadow-lg">
+            <span id="hud-wave-label" class="text-sky-300 tabular-nums">WAVE 1/50</span>
+            <span class="text-slate-500 mx-1">|</span>
+            <span>MUSUH: </span>
+            <span id="hud-goblin-score" class="text-white tabular-nums">0</span>
+            <span class="text-slate-500 mx-1 hidden md:inline">|</span>
+            <span class="text-amber-300 hidden md:inline">SKOR: </span>
+            <span id="hud-battle-points" class="text-white tabular-nums hidden md:inline">0</span>
+          </div>
+
+          <button id="btn-battle-share" type="button" class="btn-action btn-emerald text-[11px] sm:text-xs px-2.5 py-1.5 shadow-lg">
+            <span>📤</span>
+            <span class="hidden sm:inline">BAGIKAN</span>
+          </button>
+
+          <button id="btn-battle-to-lobby" type="button" class="btn-action btn-danger text-[11px] sm:text-xs px-2.5 py-1.5 shadow-lg">
+            <span>LOBBY</span>
+          </button>
+
+          <button id="btn-battle-settings" type="button" aria-label="Setting" class="btn-action btn-neutral text-[11px] sm:text-xs px-2.5 py-1.5 shadow-lg">
+            <span class="text-sm leading-none">⚙</span>
+            <span class="hidden sm:inline">SETTING</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-end justify-between w-full">
+        <div id="dpad-panel" class="flex flex-col items-center gap-1.5 pb-1 pl-0.5">
+          <button id="pad-up" type="button" class="pad-btn" aria-label="Lompat">
+            <span>▲</span>
+            <span>LOMPAT</span>
+          </button>
+
+          <div class="flex items-center gap-1.5">
+            <button id="pad-left" type="button" class="pad-btn" aria-label="Kiri">
+              <span>◀ KIRI</span>
+            </button>
+            <div class="w-4 sm:w-5"></div>
+            <button id="pad-right" type="button" class="pad-btn" aria-label="Kanan">
+              <span>KANAN ▶</span>
+            </button>
+          </div>
+
+          <button id="pad-down" type="button" class="pad-btn" aria-label="Jongkok">
+            <span>JONGKOK</span>
+            <span>▼</span>
+          </button>
+        </div>
+
+        <div id="skills-panel" class="flex items-end gap-2 sm:gap-2.5 pb-1 pr-0.5">
+          <button id="btn-basic-attack" type="button" class="attack-pad-btn" aria-label="Basic Attack">
+            <span id="atk-icon" class="text-base sm:text-lg leading-none">⚔</span>
+            <span class="text-[10px] sm:text-[11px] font-black leading-tight mt-0.5">ATTACK</span>
+            <span id="atk-sub-label" class="text-[8px] sm:text-[9px] font-extrabold text-slate-900 truncate max-w-[88%]">PEDANG</span>
+            <div id="atk-cd-mask" class="skill-cd-mask"></div>
+          </button>
+
+          <div class="flex flex-col-reverse items-center gap-1.5">
+            <button id="skill-btn-1" type="button" class="skill-pad-btn bg-gradient-to-b from-emerald-400 to-teal-700 border-2 border-emerald-200">
+              <span class="text-sm font-black leading-none">1</span>
+              <span id="skill-sub-1" class="text-[9px] font-bold truncate max-w-[92%]">VANGUARD</span>
+              <div id="skill-cd-1" class="skill-cd-mask"></div>
+            </button>
+
+            <button id="skill-btn-2" type="button" class="skill-pad-btn bg-gradient-to-b from-sky-400 to-blue-700 border-2 border-sky-200">
+              <span class="text-sm font-black leading-none">2</span>
+              <span id="skill-sub-2" class="text-[9px] font-bold truncate max-w-[92%]">QUAKE</span>
+              <div id="skill-cd-2" class="skill-cd-mask"></div>
+            </button>
+
+            <button id="skill-btn-3" type="button" class="skill-pad-btn bg-gradient-to-b from-violet-500 to-indigo-700 border-2 border-violet-200">
+              <span class="text-sm font-black leading-none">3</span>
+              <span id="skill-sub-3" class="text-[9px] font-bold truncate max-w-[92%]">FORTRESS</span>
+              <div id="skill-cd-3" class="skill-cd-mask"></div>
+            </button>
+
+            <button id="skill-btn-ulti" type="button" class="skill-pad-btn bg-gradient-to-b from-amber-400 to-rose-600 border-2 border-amber-200">
+              <span class="text-[10px] font-black leading-none">ULTI</span>
+              <span id="skill-sub-ulti" class="text-[9px] font-bold truncate max-w-[92%]">CYCLONE</span>
+              <div id="skill-cd-ulti" class="skill-cd-mask"></div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="verify-modal" class="game-overlay modal-layer" role="dialog" aria-modal="true">
+    <div class="arcade-card w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden border-amber-400/85">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-700/80 bg-slate-950/50">
+        <div>
+          <div class="text-[11px] font-extrabold text-amber-300 uppercase">KONFIRMASI PILIHAN &amp; MODE</div>
+          <h3 id="verify-heading" class="pixel-title text-xs sm:text-base font-extrabold text-white">YAKIN INGIN MEMILIH KARAKTER INI?</h3>
+        </div>
+        <button id="btn-verify-x" type="button" class="btn-action btn-neutral w-8 h-8 text-xs">✕</button>
+      </div>
+
+      <div class="p-3.5 sm:p-4 scroll-area flex-1 space-y-3">
+        <div class="flex flex-col sm:flex-row items-center gap-3.5 bg-slate-950/60 border border-slate-700/80 rounded-xl p-3">
+          <canvas id="verify-portrait-canvas" width="72" height="72" class="w-16 h-16 rounded-xl bg-slate-900 border border-slate-700 shrink-0"></canvas>
+          <div class="flex-1 text-center sm:text-left">
+            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+              <span id="verify-hero-name" class="pixel-title text-sm sm:text-base font-extrabold text-amber-300">KNIGHT</span>
+              <span id="verify-hero-sig" class="text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/40 px-2 py-0.5 rounded-full">Aegis Charge</span>
+            </div>
+            <p id="verify-hero-desc" class="text-xs text-slate-300 mb-2"></p>
+            <div id="verify-hero-stats" class="flex flex-wrap justify-center sm:justify-start gap-2 text-[11px] font-bold"></div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-xs font-extrabold text-amber-300">Pilih Mode Permainan:</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button id="btn-mode-story" type="button" class="text-left rounded-xl p-3 border-2 border-amber-400 bg-amber-500/15 transition cursor-pointer">
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <span class="text-xs font-black text-amber-300">📖 MODE CERITA</span>
+                <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200">5 BAB • 50 WAVE</span>
+              </div>
+              <p class="text-[11px] text-slate-200 leading-snug">
+                Bab 1 Goblin, Bab 2 Skeleton (jongkok hindar panah), Bab 3 Campuran, Bab 4 Orc, Bab 5 Boss Naga Merah. Tamat di Wave 50!
+              </p>
+            </button>
+
+            <button id="btn-mode-endless" type="button" class="text-left rounded-xl p-3 border-2 border-slate-700 bg-slate-950/65 transition cursor-pointer">
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <span class="text-xs font-black text-sky-300">♾ MODE TAK TERBATAS</span>
+                <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200">RANDOM MONSTER</span>
+              </div>
+              <p class="text-[11px] text-slate-300 leading-snug">
+                Tanpa batas tamat di Wave 50. Goblin, Skeleton, Orc, dan Boss Naga Merah muncul acak + istirahat &amp; Shop tiap 10 wave.
+              </p>
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-amber-500/10 border border-amber-400/40 rounded-xl p-2.5">
+          <div class="flex items-center justify-between gap-2 mb-0.5">
+            <span id="verify-attack-name" class="text-xs font-extrabold text-amber-300">Basic Attack: Tebas Pedang</span>
+            <span class="text-[10px] font-black px-1.5 py-0.5 rounded border text-amber-200 bg-amber-500/20 border-amber-400/40">CD 0.5s</span>
+          </div>
+          <p id="verify-attack-desc" class="text-[11px] text-slate-200 leading-snug"></p>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-xs font-extrabold text-slate-200">Detail Skill &amp; ULTI:</div>
+          <div id="verify-skills-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5 px-4 py-3 border-t border-slate-700/80 bg-slate-950/65">
+        <button id="btn-verify-cancel" type="button" class="btn-action btn-neutral text-xs px-4 py-2.5">
+          <span>BATAL</span>
+        </button>
+        <button id="btn-verify-confirm" type="button" class="btn-action btn-emerald text-xs sm:text-sm px-5 py-2.5">
+          <span>✓</span>
+          <span>MULAI PERTARUNGAN</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="shop-modal" class="game-overlay modal-layer" role="dialog" aria-modal="true" aria-labelledby="shop-heading">
+    <div class="arcade-card w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden border-amber-400/90">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-700/80 bg-slate-950/60">
+        <div>
+          <div id="shop-rest-tag" class="text-[10px] font-extrabold text-emerald-300 uppercase">FASE ISTIRAHAT • SETIAP 10 WAVE</div>
+          <h3 id="shop-heading" class="pixel-title text-xs sm:text-base font-extrabold text-white">POS ISTIRAHAT &amp; TOKO PERBEKALAN</h3>
+        </div>
+        <div class="bg-amber-500/20 border border-amber-400/60 text-amber-300 text-xs font-black px-3 py-1.5 rounded-xl tabular-nums">
+          🪙 KOIN: <span id="shop-coins-label">0</span>
+        </div>
+      </div>
+
+      <div class="p-3.5 sm:p-4 scroll-area flex-1 space-y-3">
+        <div id="shop-story-note" class="text-xs text-sky-200 bg-sky-950/50 border border-sky-400/35 rounded-xl px-3 py-2 leading-relaxed">
+          Waktunya istirahat sejenak! Tiap barang di toko berstok terbatas (sekali beli langsung habis/terjual) agar tantangan tetap seimbang.
+        </div>
+
+        <div id="shop-items-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2.5 px-4 py-3 border-t border-slate-700/80 bg-slate-950/70">
+        <div id="shop-next-wave-info" class="text-[11px] font-bold text-slate-300">
+          Lanjut ke Wave berikutnya
+        </div>
+        <button id="btn-shop-continue" type="button" class="btn-action btn-primary-gold text-xs sm:text-sm px-5 py-2.5">
+          <span>▶</span>
+          <span>LANJUT WAVE BERIKUTNYA</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settings-modal" class="game-overlay modal-layer" role="dialog" aria-modal="true">
+    <div class="arcade-card w-full max-w-md p-4 sm:p-5 border-sky-400/80 space-y-3.5">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">⚙</span>
+          <h3 class="pixel-title text-sm sm:text-base font-extrabold text-white">PENGATURAN</h3>
+        </div>
+        <button id="btn-settings-x" type="button" class="btn-action btn-neutral w-8 h-8 text-xs">✕</button>
+      </div>
+
+      <div class="bg-slate-950/65 border border-slate-700 rounded-xl p-3 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs sm:text-sm font-extrabold text-white">KONTROL LAYAR</div>
+          <div class="text-[11px] text-slate-300">Tampilkan / sembunyikan tombol arah, attack &amp; skill</div>
+        </div>
+        <button id="btn-setting-control" type="button" class="btn-action btn-cyan text-xs px-3.5 py-2 min-w-[120px]">
+          KONTROL: ON
+        </button>
+      </div>
+
+      <div class="bg-slate-950/65 border border-slate-700 rounded-xl p-3 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs sm:text-sm font-extrabold text-white">MODE JONGKOK</div>
+          <div id="setting-crouch-hint" class="text-[11px] text-slate-300">Tahan tombol bawah untuk jongkok (hindar panah Skeleton)</div>
+        </div>
+        <button id="btn-setting-crouch" type="button" class="btn-action btn-primary-gold text-xs px-3.5 py-2 min-w-[146px]">
+          JONGKOK: TAHAN
+        </button>
+      </div>
+
+      <div class="bg-slate-950/65 border border-slate-700 rounded-xl p-3 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs sm:text-sm font-extrabold text-white">EFEK SUARA</div>
+          <div class="text-[11px] text-slate-300">Suara serangan, skill, stun &amp; lompat</div>
+        </div>
+        <button id="btn-setting-sound" type="button" class="btn-action btn-emerald text-xs px-3.5 py-2 min-w-[110px]">
+          SUARA: ON
+        </button>
+      </div>
+
+      <div class="flex justify-end pt-1">
+        <button id="btn-settings-close" type="button" class="btn-action btn-emerald text-xs sm:text-sm px-6 py-2.5">
+          LANJUT MAIN
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="gameover-modal" class="game-overlay modal-layer" role="dialog" aria-modal="true">
+    <div class="arcade-card w-full max-w-sm p-5 text-center border-amber-400/85 space-y-3.5">
+      <div id="gameover-badge" class="text-xs font-extrabold text-rose-400 uppercase">KARAKTER KALAH</div>
+      <h3 id="gameover-heading" class="pixel-title text-base sm:text-lg font-extrabold text-white">GAME OVER</h3>
+      <p id="gameover-subtext" class="text-xs text-slate-300 leading-relaxed">
+        Musuh dikalahkan: <strong id="gameover-goblin-total" class="text-amber-300 text-sm">0</strong>
+        • Skor: <strong id="gameover-score-total" class="text-sky-300 text-sm">0</strong>
+      </p>
+      <div class="flex flex-wrap gap-2 pt-1">
+        <button id="btn-gameover-share" type="button" class="btn-action btn-emerald w-full py-2.5 text-xs">
+          <span>📤</span>
+          <span>BAGIKAN SKOR</span>
+        </button>
+        <button id="btn-gameover-lobby" type="button" class="btn-action btn-neutral flex-1 py-2.5 text-xs">
+          LOBBY
+        </button>
+        <button id="btn-gameover-retry" type="button" class="btn-action btn-primary-gold flex-1 py-2.5 text-xs">
+          MAIN LAGI
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="share-modal" class="game-overlay share-modal-layer" role="dialog" aria-modal="true" aria-labelledby="share-heading">
+    <div class="arcade-card w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden border-emerald-400/85">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-700/80 bg-slate-950/55">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">📤</span>
+          <div>
+            <div id="share-mode-tag" class="text-[10px] font-extrabold text-emerald-300 uppercase">BAGIKAN HERO ADVENTURE FIGHT</div>
+            <h3 id="share-heading" class="pixel-title text-xs sm:text-base font-extrabold text-white">BAGIKAN SKOR &amp; GAME</h3>
+          </div>
+        </div>
+        <button id="btn-share-x" type="button" class="btn-action btn-neutral w-8 h-8 text-xs">✕</button>
+      </div>
+
+      <div class="p-3.5 sm:p-4 scroll-area flex-1 space-y-3">
+        <div class="flex flex-col sm:flex-row items-center gap-3 bg-slate-950/65 border border-slate-700/80 rounded-xl p-3">
+          <canvas id="share-preview-canvas" width="220" height="110" class="w-full sm:w-52 h-24 rounded-lg border border-slate-700 bg-slate-950 shrink-0"></canvas>
+          <div class="flex-1 w-full text-left space-y-1">
+            <div class="pixel-title text-xs font-black text-amber-300">HERO ADVENTURE FIGHT</div>
+            <div id="share-summary-hero" class="text-xs font-extrabold text-white">Karakter: KNIGHT</div>
+            <div id="share-summary-stats" class="text-[11px] font-bold text-emerald-300">Musuh: 0 • Skor: 0 • Wave 1</div>
+            <div id="share-summary-url" class="text-[10px] text-slate-400 truncate">Tautan game siap dibagikan</div>
+          </div>
+        </div>
+
+        <div>
+          <label for="share-text-preview" class="block text-[11px] font-extrabold text-slate-200 mb-1">
+            Pratinjau Pesan Bagikan:
+          </label>
+          <textarea id="share-text-preview" rows="4" readonly class="w-full rounded-xl bg-slate-950/90 border border-slate-700 text-xs text-slate-100 p-2.5 leading-relaxed focus:outline-none focus:border-emerald-400"></textarea>
+        </div>
+
+        <div id="share-status-banner" class="hidden text-xs font-extrabold rounded-xl px-3 py-2 border border-emerald-400/50 bg-emerald-500/15 text-emerald-200"></div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 px-4 py-3 border-t border-slate-700/80 bg-slate-950/70">
+        <button id="btn-share-native" type="button" class="btn-action btn-emerald text-xs py-2.5 px-3">
+          <span>🚀</span>
+          <span>BAGIKAN SEKARANG</span>
+        </button>
+        <button id="btn-share-copy" type="button" class="btn-action btn-cyan text-xs py-2.5 px-3">
+          <span>📋</span>
+          <span>SALIN TEKS BAGIKAN</span>
+        </button>
+        <button id="btn-share-png" type="button" class="btn-action btn-primary-gold text-xs py-2.5 px-3">
+          <span>🖼</span>
+          <span>UNDUH KARTU SKOR (PNG)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const sfx = (() => {
+      let ctx = null;
+      let enabled = true;
+
+      function unlock() {
+        if (!enabled) return null;
+        try {
+          if (!ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) ctx = new AC();
+          }
+          if (ctx && ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function playTone(f0, f1, dur, kind = 'square', vol = 0.055, delay = 0) {
+        if (!enabled) return;
+        try {
+          const c = unlock();
+          if (!c) return;
+          const t = c.currentTime + delay;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = kind;
+          osc.frequency.setValueAtTime(f0, t);
+          if (f1 !== null) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+          }
+          gain.gain.setValueAtTime(vol, t);
+          gain.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(t);
+          osc.stop(t + dur);
+        } catch (_) {}
+      }
+
+      return {
+        setEnabled(v) { enabled = Boolean(v); },
+        isEnabled() { return enabled; },
+        tap() { playTone(540, 760, 0.05, 'square', 0.045); },
+        coin() {
+          playTone(880, 1180, 0.07, 'sine', 0.05, 0);
+          playTone(1180, 1480, 0.08, 'sine', 0.045, 0.05);
+        },
+        jump() { playTone(210, 530, 0.13, 'square', 0.055); },
+        atkSlash() { playTone(380, 140, 0.09, 'sawtooth', 0.055); },
+        atkShoot() { playTone(620, 290, 0.09, 'triangle', 0.055); },
+        enemyArrow() { playTone(480, 220, 0.08, 'square', 0.04); },
+        dragonRoar() {
+          playTone(145, 58, 0.35, 'sawtooth', 0.085, 0);
+          playTone(95, 45, 0.32, 'square', 0.07, 0.08);
+        },
+        s1() {
+          playTone(340, 680, 0.13, 'triangle', 0.075, 0);
+          playTone(510, 920, 0.15, 'triangle', 0.065, 0.06);
+        },
+        s2() {
+          playTone(175, 52, 0.26, 'sawtooth', 0.085, 0);
+          playTone(115, 42, 0.2, 'square', 0.065, 0.05);
+        },
+        s3() {
+          playTone(260, 410, 0.2, 'triangle', 0.075, 0);
+          playTone(540, 540, 0.16, 'sine', 0.055, 0.07);
+        },
+        ulti() {
+          for (let i = 0; i < 4; i++) {
+            playTone(230 + i * 115, 640 + i * 85, 0.12, 'sawtooth', 0.065, i * 0.06);
+          }
+        },
+        hit() { playTone(155, 68, 0.075, 'square', 0.045); },
+        stun() { playTone(790, 1020, 0.11, 'sine', 0.05); },
+        hurt() { playTone(130, 58, 0.15, 'sawtooth', 0.075); }
+      };
+    })();
+
+    const HERO_LIST = [
+      {
+        id: 'knight', name: 'KNIGHT', sig: 'Aegis Charge', maxHp: 130, atk: 24, def: 14, speed: 215, color: '#94a3b8', fxColor: '#f97316',
+        basicAttack: { mode: 'slash', shortLabel: 'PEDANG', icon: '⚔', name: 'Tebas Pedang', desc: 'Mengayunkan pedang ke depan untuk menebas musuh jarak dekat (CD 0.5 detik).' },
+        desc: 'Ksatria berbaju zirah baja dengan perisai pelindung, tebasan gempa penyetrum, dan badai topan.',
+        skills: {
+          s1: { code: 'SKILL 1', name: 'Royal Vanguard', cd: 8, desc: 'Perisai + kecepatan gerak 1.5x selama 5 detik.' },
+          s2: { code: 'SKILL 2', name: 'Earthquake Slash', cd: 6, desc: 'Mengayunkan pedang ke tanah, memunculkan tanah retak, damage, dan Stun.' },
+          s3: { code: 'SKILL 3', name: 'Iron Fortress', cd: 10, desc: 'Meningkatkan Defense 3x lipat dengan aura perisai baja.' },
+          ulti: { code: 'ULTI', name: 'Cyclone Judgement', cd: 13, desc: 'Berputar cepat seperti topan area luas dengan damage beruntun & Stun.' }
+        }
+      },
+      {
+        id: 'wizard', name: 'WIZARD', sig: 'Frost Nova', maxHp: 95, atk: 32, def: 6, speed: 205, color: '#3b82f6', fxColor: '#67e8f9',
+        basicAttack: { mode: 'magic', shortLabel: 'SIHIR', icon: '🔮', name: 'Tembakan Sihir', desc: 'Menembakkan proyektil kristal sihir lurus ke arah hadap karakter (CD 0.5 detik).' },
+        desc: 'Penyihir es jarak jauh dengan proyektil beku, ledakan Frost Nova penyetrum, tameng mana, dan badai es.',
+        skills: {
+          s1: { code: 'SKILL 1', name: 'Frost Bolt', cd: 5, desc: 'Proyektil kristal es + gerak 1.5x dan perisai selama 5 detik.' },
+          s2: { code: 'SKILL 2', name: 'Frost Nova', cd: 6.5, desc: 'Ledakan es ke tanah, retakan es, damage besar, dan Stun.' },
+          s3: { code: 'SKILL 3', name: 'Mana Barrier', cd: 9.5, desc: 'Aura pelindung mana dengan Defense 3x lipat selama 5 detik.' },
+          ulti: { code: 'ULTI', name: 'Glacial Storm', cd: 13, desc: 'Badai es area luas di sekitar Wizard dengan damage beruntun & Stun.' }
+        }
+      },
+      {
+        id: 'archer', name: 'ARCHER', sig: 'Triple Fire Arrow', maxHp: 105, atk: 28, def: 8, speed: 235, color: '#22c55e', fxColor: '#fb923c',
+        basicAttack: { mode: 'arrow', shortLabel: 'PANAH', icon: '🏹', name: 'Tembak Panah', desc: 'Menembakkan anak panah lurus cepat ke arah musuh (CD 0.5 detik).' },
+        desc: 'Pemanah cepat dengan rentetan 3 panah api, hujan panah penyetrum, langkah angin, dan badai api.',
+        skills: {
+          s1: { code: 'SKILL 1', name: 'Triple Fire Arrow', cd: 5, desc: '3 panah api menyebar + gerak 1.5x dan perisai selama 5 detik.' },
+          s2: { code: 'SKILL 2', name: 'Volley Strike', cd: 6.5, desc: 'Hantaman area depan dengan retakan api, damage, dan Stun.' },
+          s3: { code: 'SKILL 3', name: 'Wind Guard', cd: 9.5, desc: 'Defense 3x lipat dengan aura angin pelindung selama 5 detik.' },
+          ulti: { code: 'ULTI', name: 'Inferno Cyclone', cd: 13, desc: 'Badai tebasan api area luas dengan damage beruntun & Stun.' }
+        
