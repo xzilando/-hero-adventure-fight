@@ -1,0 +1,2997 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hero Adventure Fight</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* =====================================================================
+       BASE RESET & SELF-CONTAINED ARCADE STYLING
+       ===================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b1120;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+    }
+
+    .pixel-title {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      letter-spacing: 0.05em;
+    }
+
+    /* =====================================================================
+       SCREEN ISOLATION (STRICT pointer-events & display control)
+       ===================================================================== */
+    .game-screen {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: none !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+      z-index: 10;
+      overflow: hidden;
+    }
+
+    .game-screen.is-active {
+      display: flex !important;
+      pointer-events: auto !important;
+      visibility: visible !important;
+    }
+
+    /* =====================================================================
+       MODAL & OVERLAY ISOLATION (NEVER BLOCK WHEN CLOSED)
+       ===================================================================== */
+    .game-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: none !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      background: rgba(5, 9, 18, 0.86);
+      backdrop-filter: blur(6px);
+    }
+
+    .game-overlay.is-open {
+      display: flex !important;
+      pointer-events: auto !important;
+      visibility: visible !important;
+    }
+
+    #landscape-overlay {
+      z-index: 99999;
+      background: linear-gradient(160deg, rgba(10, 17, 34, 0.97) 0%, rgba(18, 28, 54, 0.97) 100%);
+    }
+
+    .modal-layer {
+      z-index: 500;
+    }
+
+    .share-modal-layer {
+      z-index: 900;
+    }
+
+    /* =====================================================================
+       ARCADE CARDS & BUTTONS
+       ===================================================================== */
+    .arcade-card {
+      background: linear-gradient(180deg, #1e2d4d 0%, #141f36 100%);
+      border: 2px solid #3d568c;
+      border-radius: 16px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .btn-action {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      pointer-events: auto !important;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .btn-action:active {
+      transform: translateY(3px) scale(0.98);
+    }
+
+    .btn-primary-gold {
+      background: linear-gradient(180deg, #fbbf24 0%, #ea580c 100%);
+      color: #090d16;
+      border: 2px solid #fde68a;
+      box-shadow: 0 5px 0 #7c2d12, 0 10px 22px rgba(234, 88, 12, 0.35);
+    }
+
+    .btn-cyan {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #061326;
+      border: 2px solid #bae6fd;
+      box-shadow: 0 4px 0 #0c4a6e;
+    }
+
+    .btn-emerald {
+      background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+      color: #041812;
+      border: 2px solid #a7f3d0;
+      box-shadow: 0 4px 0 #064e3b;
+    }
+
+    .btn-neutral {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      color: #f8fafc;
+      border: 2px solid #64748b;
+      box-shadow: 0 4px 0 #0f172a;
+    }
+
+    .btn-danger {
+      background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+      color: #ffffff;
+      border: 2px solid #fecdd3;
+      box-shadow: 0 4px 0 #881337;
+    }
+
+    @keyframes rotateHint {
+      0%, 100% { transform: rotate(-18deg); }
+      50% { transform: rotate(18deg); }
+    }
+
+    .rotate-device-anim {
+      animation: rotateHint 1.8s ease-in-out infinite;
+    }
+
+    /* =====================================================================
+       CHARACTER SELECTION GRID (8 HEROES)
+       ===================================================================== */
+    .heroes-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    @media (max-width: 680px) and (orientation: portrait) {
+      .heroes-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .hero-tile {
+      background: linear-gradient(180deg, #223458 0%, #16223b 100%);
+      border: 2px solid #3e5991;
+      border-radius: 12px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      pointer-events: auto !important;
+      touch-action: manipulation;
+      min-height: 0;
+      overflow: hidden;
+      transition: transform 0.09s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .hero-tile:hover {
+      border-color: #fbbf24;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .hero-tile:active {
+      transform: scale(0.97);
+    }
+
+    /* =====================================================================
+       BATTLE ARENA CANVAS & ON-SCREEN CONTROLS
+       ===================================================================== */
+    #arena-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      image-rendering: pixelated;
+    }
+
+    .hud-layer {
+      position: relative;
+      z-index: 20;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .hud-interactive {
+      pointer-events: auto !important;
+    }
+
+    .pad-btn {
+      width: 56px;
+      height: 46px;
+      border-radius: 11px;
+      background: rgba(15, 23, 42, 0.86);
+      border: 2px solid rgba(148, 163, 184, 0.72);
+      color: #f8fafc;
+      font-weight: 900;
+      font-size: 11px;
+      line-height: 1.05;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 0 rgba(2, 6, 23, 0.88);
+      touch-action: none;
+      cursor: pointer;
+      pointer-events: auto !important;
+    }
+
+    @media (min-width: 768px) {
+      .pad-btn {
+        width: 66px;
+        height: 54px;
+        font-size: 12px;
+      }
+    }
+
+    .pad-btn.is-pressed {
+      background: rgba(56, 189, 248, 0.36);
+      border-color: #7dd3fc;
+      transform: translateY(2px);
+    }
+
+    .skill-pad-btn {
+      position: relative;
+      width: 66px;
+      height: 44px;
+      border-radius: 12px;
+      color: #ffffff;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: none;
+      cursor: pointer;
+      pointer-events: auto !important;
+      box-shadow: 0 4px 0 rgba(2, 6, 23, 0.88);
+      transition: transform 0.08s ease;
+    }
+
+    @media (min-width: 768px) {
+      .skill-pad-btn {
+        width: 78px;
+        height: 50px;
+      }
+    }
+
+    .skill-pad-btn:active:not(.is-cd) {
+      transform: translateY(2px) scale(0.96);
+    }
+
+    .skill-pad-btn.is-cd {
+      filter: grayscale(0.55) brightness(0.75);
+    }
+
+    .attack-pad-btn {
+      position: relative;
+      width: 74px;
+      height: 74px;
+      border-radius: 9999px;
+      color: #090d16;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: none;
+      cursor: pointer;
+      pointer-events: auto !important;
+      background: linear-gradient(180deg, #fde047 0%, #f97316 100%);
+      border: 3px solid #fef08a;
+      box-shadow: 0 5px 0 #7c2d12, 0 8px 18px rgba(0, 0, 0, 0.55);
+      transition: transform 0.07s ease;
+    }
+
+    @media (min-width: 768px) {
+      .attack-pad-btn {
+        width: 86px;
+        height: 86px;
+      }
+    }
+
+    .attack-pad-btn:active:not(.is-cd) {
+      transform: translateY(3px) scale(0.95);
+    }
+
+    .attack-pad-btn.is-cd {
+      filter: grayscale(0.55) brightness(0.75);
+    }
+
+    .skill-cd-mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 13, 22, 0.74);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 900;
+      color: #fde047;
+      pointer-events: none;
+    }
+
+    .skill-cd-mask.show-cd {
+      display: flex;
+    }
+
+    .scroll-area {
+      overflow-y: auto;
+    }
+    .scroll-area::-webkit-scrollbar {
+      width: 6px;
+    }
+    .scroll-area::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =====================================================================
+       LANDSCAPE WARNING OVERLAY (SHOWN FIRST AT ENTRY)
+       ===================================================================== -->
+  <div id="landscape-overlay" class="game-overlay is-open" role="dialog" aria-modal="true" aria-labelledby="ls-heading">
+    <div class="arcade-card w-full max-w-md p-4 sm:p-5 text-center border-amber-400/85">
+      <div class="mx-auto mb-3 w-14 h-14 rounded-2xl bg-amber-400/15 border-2 border-amber-400 flex items-center justify-center rotate-device-anim">
+        <svg class="w-8 h-8 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="6" width="18" height="12" rx="2"></rect>
+          <path d="M8 18v2"></path>
+          <path d="M16 18v2"></path>
+        </svg>
+      </div>
+
+      <div class="inline-block px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/60 text-amber-300 text-[11px] font-extrabold mb-2">
+        PERINGATAN ORIENTASI LANDSCAPE
+      </div>
+
+      <h2 id="ls-heading" class="pixel-title text-sm sm:text-base font-black text-white mb-2">
+        GUNAKAN MODE <span class="text-amber-400">LANDSCAPE</span>
+      </h2>
+
+      <p id="ls-message" class="text-xs sm:text-sm text-slate-200 leading-relaxed mb-3">
+        Putar perangkat ke posisi <strong class="text-sky-300">LANDSCAPE (mendatar)</strong> agar kontrol kiri-kanan, lompat, jongkok, attack, serta skill 1-3 &amp; ULTI tampil penuh dan nyaman ditekan.
+      </p>
+
+      <div id="ls-status-box" class="text-xs font-semibold text-amber-200 bg-slate-950/75 border border-slate-700/90 rounded-xl px-3 py-2 mb-3.5">
+        Mengecek orientasi layar...
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button id="btn-lock-landscape" type="button" class="btn-action btn-cyan flex-1 py-2.5 px-3 text-xs">
+          <span>🔒</span>
+          <span>KUNCI LANDSCAPE</span>
+        </button>
+        <button id="btn-continue-landscape" type="button" class="btn-action btn-primary-gold flex-1 py-2.5 px-3 text-xs">
+          <span>▶</span>
+          <span>LANJUTKAN / TETAP MAIN</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       SCREEN 1: LOBBY
+       ===================================================================== -->
+  <section id="screen-lobby" class="game-screen is-active flex-col items-center justify-between p-3 sm:p-5">
+    <div class="w-full max-w-4xl flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 bg-slate-900/80 border border-slate-700/80 rounded-xl px-3 py-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        <span class="text-[11px] sm:text-xs font-extrabold text-slate-200">LOBBY UTAMA</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div id="lobby-record-text" class="bg-amber-400/15 border border-amber-400/50 text-amber-300 text-[11px] sm:text-xs font-extrabold px-3 py-1.5 rounded-xl">
+          🏆 REKOR GOBLIN: 0
+        </div>
+        <button id="btn-lobby-share" type="button" class="btn-action btn-emerald text-[11px] sm:text-xs px-3 py-1.5">
+          <span>🔗</span>
+          <span>BAGIKAN GAME</span>
+        </button>
+        <button id="btn-lobby-landscape-tip" type="button" class="btn-action btn-neutral text-[11px] sm:text-xs px-3 py-1.5">
+          <span>🔄</span>
+          <span>LANDSCAPE</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="w-full max-w-3xl flex flex-col items-center text-center my-auto py-2">
+      <div class="px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/40 text-sky-300 text-[11px] font-bold mb-2">
+        8 KARAKTER • BASIC ATTACK • SKILL 1-3 &amp; ULTI
+      </div>
+
+      <h1 class="pixel-title text-xl sm:text-3xl md:text-4xl font-black text-white drop-shadow-[0_4px_0_rgba(15,23,42,0.95)] mb-2">
+        HERO <span class="text-amber-400">ADVENTURE</span> FIGHT
+      </h1>
+
+      <p class="text-xs sm:text-sm text-slate-300 max-w-xl mb-3.5 px-2">
+        Tekan <strong class="text-amber-300">MULAI</strong> untuk memilih karakter, konfirmasi verifikasi pilihanmu, dan basmi gelombang Goblin!
+      </p>
+
+      <div class="arcade-card w-full p-2.5 sm:p-3 mb-4">
+        <div id="lobby-roster-strip" class="grid grid-cols-8 gap-1.5 sm:gap-2"></div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button id="btn-start-lobby" type="button" class="btn-action btn-primary-gold pixel-title text-sm sm:text-lg px-10 sm:px-14 py-3.5 sm:py-4">
+          <span>▶</span>
+          <span>MULAI</span>
+        </button>
+        <button id="btn-lobby-share-cta" type="button" class="btn-action btn-emerald text-xs sm:text-sm px-5 py-3.5 sm:py-4">
+          <span>📤</span>
+          <span>BAGIKAN GAME</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="w-full max-w-4xl text-center text-[11px] text-slate-400">
+      Sentuh / Klik atau Keyboard: Kiri/Kanan (A/D atau ←/→), Lompat (W/↑/Space), Jongkok (S/↓), Attack (J/Z/Enter), Skill 1-3 (1-3) &amp; ULTI (E/Q/U/4)
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       SCREEN 2: CHARACTER SELECTION (8 CHARACTERS)
+       ===================================================================== -->
+  <section id="screen-select" class="game-screen flex-col p-2.5 sm:p-4 gap-2 sm:gap-3">
+    <div class="w-full max-w-6xl mx-auto flex items-center justify-between gap-2 shrink-0">
+      <button id="btn-select-back-lobby" type="button" class="btn-action btn-neutral text-xs px-3 py-2">
+        <span>←</span>
+        <span>LOBBY</span>
+      </button>
+
+      <div class="pixel-title text-xs sm:text-base font-extrabold text-amber-300 bg-slate-900/90 border-2 border-amber-400/50 px-3.5 py-1.5 rounded-xl text-center">
+        PILIH 1 DARI 8 KARAKTER
+      </div>
+
+      <div class="text-[11px] sm:text-xs font-semibold text-slate-300 bg-slate-900/80 border border-slate-700 px-3 py-1.5 rounded-xl hidden sm:block">
+        Ketuk karakter untuk verifikasi
+      </div>
+    </div>
+
+    <div class="w-full max-w-6xl mx-auto flex-1 min-h-0">
+      <div id="select-heroes-grid" class="heroes-grid"></div>
+    </div>
+
+    <div class="w-full max-w-6xl mx-auto text-center text-[11px] text-slate-300 shrink-0">
+      Ketuk karakter untuk membuka verifikasi yakin atau belum
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       SCREEN 3: BATTLE ARENA
+       ===================================================================== -->
+  <section id="screen-battle" class="game-screen">
+    <canvas id="arena-canvas"></canvas>
+
+    <div class="hud-layer flex flex-col justify-between p-2.5 sm:p-3.5">
+      <!-- Top Bar: Hero HP (Left) & Goblin Count + Lobby + Setting (Right) -->
+      <div class="flex items-start justify-between gap-2">
+        <div class="hud-interactive flex flex-col gap-1.5 max-w-[48%]">
+          <div class="flex items-center gap-2 bg-slate-900/90 border-2 border-slate-700/90 rounded-xl px-2.5 py-1.5 shadow-lg">
+            <canvas id="hud-portrait-canvas" width="28" height="28" class="w-7 h-7 rounded-lg bg-slate-950 border border-slate-700 shrink-0"></canvas>
+            <div class="min-w-[115px] sm:min-w-[165px]">
+              <div class="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-extrabold">
+                <span id="hud-name-label" class="text-amber-300 truncate">KNIGHT</span>
+                <span id="hud-hp-label" class="text-white tabular-nums">130/130</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-600 mt-1">
+                <div id="hud-hp-fill" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-100" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
+          <div id="hud-active-buffs" class="flex flex-wrap gap-1"></div>
+        </div>
+
+        <div class="hud-interactive flex items-center gap-1.5 sm:gap-2">
+          <div class="bg-slate-900/90 border-2 border-slate-700/90 rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-extrabold text-emerald-300 shadow-lg">
+            <span>GOBLIN: </span>
+            <span id="hud-goblin-score" class="text-white tabular-nums">0</span>
+            <span class="text-slate-500 mx-1">|</span>
+            <span class="text-amber-300">SKOR: </span>
+            <span id="hud-battle-points" class="text-white tabular-nums">0</span>
+            <span class="text-slate-500 mx-1 hidden md:inline">|</span>
+            <span id="hud-wave-label" class="text-sky-300 hidden md:inline">WAVE 1</span>
+          </div>
+
+          <button id="btn-battle-share" type="button" class="btn-action btn-emerald text-[11px] sm:text-xs px-2.5 py-1.5 shadow-lg">
+            <span>📤</span>
+            <span class="hidden sm:inline">BAGIKAN SKOR</span>
+            <span class="sm:hidden">BAGI</span>
+          </button>
+
+          <button id="btn-battle-to-lobby" type="button" class="btn-action btn-danger text-[11px] sm:text-xs px-2.5 py-1.5 shadow-lg">
+            <span>LOBBY</span>
+          </button>
+
+          <button id="btn-battle-settings" type="button" aria-label="Setting" class="btn-action btn-neutral text-[11px] sm:text-xs px-2.5 py-1.5 shadow-lg">
+            <span class="text-sm leading-none">⚙</span>
+            <span class="hidden sm:inline">SETTING</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom Row: Directional Pad (Bottom-Left) & Basic Attack + Skills 1, 2, 3, ULTI (Bottom-Right) -->
+      <div class="flex items-end justify-between w-full">
+        <!-- Directional Pad: Atas=Lompat, Bawah=Jongkok, Kiri, Kanan -->
+        <div id="dpad-panel" class="flex flex-col items-center gap-1.5 pb-1 pl-0.5">
+          <button id="pad-up" type="button" class="pad-btn" aria-label="Lompat">
+            <span>▲</span>
+            <span>LOMPAT</span>
+          </button>
+
+          <div class="flex items-center gap-1.5">
+            <button id="pad-left" type="button" class="pad-btn" aria-label="Kiri">
+              <span>◀ KIRI</span>
+            </button>
+            <div class="w-4 sm:w-5"></div>
+            <button id="pad-right" type="button" class="pad-btn" aria-label="Kanan">
+              <span>KANAN ▶</span>
+            </button>
+          </div>
+
+          <button id="pad-down" type="button" class="pad-btn" aria-label="Jongkok">
+            <span>JONGKOK</span>
+            <span>▼</span>
+          </button>
+        </div>
+
+        <!-- Right Action Cluster: Basic Attack (Left) & Skill Buttons 1, 2, 3, ULTI (Right) -->
+        <div id="skills-panel" class="flex items-end gap-2 sm:gap-2.5 pb-1 pr-0.5">
+          <button id="btn-basic-attack" type="button" class="attack-pad-btn" aria-label="Basic Attack">
+            <span id="atk-icon" class="text-base sm:text-lg leading-none">⚔</span>
+            <span class="text-[10px] sm:text-[11px] font-black leading-tight mt-0.5">ATTACK</span>
+            <span id="atk-sub-label" class="text-[8px] sm:text-[9px] font-extrabold text-slate-900 truncate max-w-[88%]">TEBAS</span>
+            <div id="atk-cd-mask" class="skill-cd-mask"></div>
+          </button>
+
+          <div class="flex flex-col-reverse items-center gap-1.5">
+            <button id="skill-btn-1" type="button" class="skill-pad-btn bg-gradient-to-b from-emerald-400 to-teal-700 border-2 border-emerald-200">
+              <span class="text-sm font-black leading-none">1</span>
+              <span id="skill-sub-1" class="text-[9px] font-bold truncate max-w-[92%]">VANGUARD</span>
+              <div id="skill-cd-1" class="skill-cd-mask"></div>
+            </button>
+
+            <button id="skill-btn-2" type="button" class="skill-pad-btn bg-gradient-to-b from-sky-400 to-blue-700 border-2 border-sky-200">
+              <span class="text-sm font-black leading-none">2</span>
+              <span id="skill-sub-2" class="text-[9px] font-bold truncate max-w-[92%]">QUAKE</span>
+              <div id="skill-cd-2" class="skill-cd-mask"></div>
+            </button>
+
+            <button id="skill-btn-3" type="button" class="skill-pad-btn bg-gradient-to-b from-violet-500 to-indigo-700 border-2 border-violet-200">
+              <span class="text-sm font-black leading-none">3</span>
+              <span id="skill-sub-3" class="text-[9px] font-bold truncate max-w-[92%]">FORTRESS</span>
+              <div id="skill-cd-3" class="skill-cd-mask"></div>
+            </button>
+
+            <button id="skill-btn-ulti" type="button" class="skill-pad-btn bg-gradient-to-b from-amber-400 to-rose-600 border-2 border-amber-200">
+              <span class="text-[10px] font-black leading-none">ULTI</span>
+              <span id="skill-sub-ulti" class="text-[9px] font-bold truncate max-w-[92%]">CYCLONE</span>
+              <div id="skill-cd-ulti" class="skill-cd-mask"></div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       MODAL 1: CHARACTER VERIFICATION
+       ===================================================================== -->
+  <div id="verify-modal" class="game-overlay modal-layer" role="dialog" aria-modal="true">
+    <div class="arcade-card w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden border-amber-400/85">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-700/80 bg-slate-950/50">
+        <div>
+          <div class="text-[11px] font-extrabold text-amber-300 uppercase">KONFIRMASI PILIHAN</div>
+          <h3 id="verify-heading" class="pixel-title text-xs sm:text-base font-extrabold text-white">YAKIN INGIN MEMILIH KARAKTER INI?</h3>
+        </div>
+        <button id="btn-verify-x" type="button" class="btn-action btn-neutral w-8 h-8 text-xs">✕</button>
+      </div>
+
+      <div class="p-3.5 sm:p-4 scroll-area flex-1 space-y-3">
+        <div class="flex flex-col sm:flex-row items-center gap-3.5 bg-slate-950/60 border border-slate-700/80 rounded-xl p-3">
+          <canvas id="verify-portrait-canvas" width="72" height="72" class="w-16 h-16 rounded-xl bg-slate-900 border border-slate-700 shrink-0"></canvas>
+          <div class="flex-1 text-center sm:text-left">
+            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+              <span id="verify-hero-name" class="pixel-title text-sm sm:text-base font-extrabold text-amber-300">KNIGHT</span>
+              <span id="verify-hero-sig" class="text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/40 px-2 py-0.5 rounded-full">Aegis Charge</span>
+            </div>
+            <p id="verify-hero-desc" class="text-xs text-slate-300 mb-2"></p>
+            <div id="verify-hero-stats" class="flex flex-wrap justify-center sm:justify-start gap-2 text-[11px] font-bold"></div>
+          </div>
+        </div>
+
+        <div class="bg-amber-500/10 border border-amber-400/40 rounded-xl p-2.5">
+          <div class="flex items-center justify-between gap-2 mb-0.5">
+            <span id="verify-attack-name" class="text-xs font-extrabold text-amber-300">Basic Attack: Tebas Pedang</span>
+            <span class="text-[10px] font-black px-1.5 py-0.5 rounded border text-amber-200 bg-amber-500/20 border-amber-400/40">CD 0.5s</span>
+          </div>
+          <p id="verify-attack-desc" class="text-[11px] text-slate-200 leading-snug"></p>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-xs font-extrabold text-slate-200">Detail Skill &amp; ULTI:</div>
+          <div id="verify-skills-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5 px-4 py-3 border-t border-slate-700/80 bg-slate-950/65">
+        <button id="btn-verify-cancel" type="button" class="btn-action btn-neutral text-xs px-4 py-2.5">
+          <span>BATAL</span>
+        </button>
+        <button id="btn-verify-confirm" type="button" class="btn-action btn-emerald text-xs sm:text-sm px-5 py-2.5">
+          <span>✓</span>
+          <span>KONFIRMASI</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: SETTINGS (KONTROL ON/OFF, JONGKOK TAHAN/TOGGLE, SUARA)
+       ===================================================================== -->
+  <div id="settings-modal" class="game-overlay modal-layer" role="dialog" aria-modal="true">
+    <div class="arcade-card w-full max-w-md p-4 sm:p-5 border-sky-400/80 space-y-3.5">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">⚙</span>
+          <h3 class="pixel-title text-sm sm:text-base font-extrabold text-white">PENGATURAN</h3>
+        </div>
+        <button id="btn-settings-x" type="button" class="btn-action btn-neutral w-8 h-8 text-xs">✕</button>
+      </div>
+
+      <div class="bg-slate-950/65 border border-slate-700 rounded-xl p-3 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs sm:text-sm font-extrabold text-white">KONTROL LAYAR</div>
+          <div class="text-[11px] text-slate-300">Tampilkan / sembunyikan tombol arah, attack &amp; skill</div>
+        </div>
+        <button id="btn-setting-control" type="button" class="btn-action btn-cyan text-xs px-3.5 py-2 min-w-[120px]">
+          KONTROL: ON
+        </button>
+      </div>
+
+      <div class="bg-slate-950/65 border border-slate-700 rounded-xl p-3 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs sm:text-sm font-extrabold text-white">MODE JONGKOK</div>
+          <div id="setting-crouch-hint" class="text-[11px] text-slate-300">Tahan tombol bawah untuk jongkok</div>
+        </div>
+        <button id="btn-setting-crouch" type="button" class="btn-action btn-primary-gold text-xs px-3.5 py-2 min-w-[146px]">
+          JONGKOK: TAHAN
+        </button>
+      </div>
+
+      <div class="bg-slate-950/65 border border-slate-700 rounded-xl p-3 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs sm:text-sm font-extrabold text-white">EFEK SUARA</div>
+          <div class="text-[11px] text-slate-300">Suara serangan, skill, stun &amp; lompat</div>
+        </div>
+        <button id="btn-setting-sound" type="button" class="btn-action btn-emerald text-xs px-3.5 py-2 min-w-[110px]">
+          SUARA: ON
+        </button>
+      </div>
+
+      <div class="flex justify-end pt-1">
+        <button id="btn-settings-close" type="button" class="btn-action btn-emerald text-xs sm:text-sm px-6 py-2.5">
+          LANJUT MAIN
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 3: GAME OVER
+       ===================================================================== -->
+  <div id="gameover-modal" class="game-overlay modal-layer" role="dialog" aria-modal="true">
+    <div class="arcade-card w-full max-w-sm p-5 text-center border-rose-400/85 space-y-3.5">
+      <div class="text-xs font-extrabold text-rose-400 uppercase">KARAKTER KALAH</div>
+      <h3 class="pixel-title text-base sm:text-lg font-extrabold text-white">GAME OVER</h3>
+      <p class="text-xs text-slate-300">
+        Goblin dikalahkan: <strong id="gameover-goblin-total" class="text-amber-300 text-sm">0</strong>
+        • Skor: <strong id="gameover-score-total" class="text-sky-300 text-sm">0</strong>
+      </p>
+      <div class="flex flex-wrap gap-2 pt-1">
+        <button id="btn-gameover-share" type="button" class="btn-action btn-emerald w-full py-2.5 text-xs">
+          <span>📤</span>
+          <span>BAGIKAN SKOR</span>
+        </button>
+        <button id="btn-gameover-lobby" type="button" class="btn-action btn-neutral flex-1 py-2.5 text-xs">
+          LOBBY
+        </button>
+        <button id="btn-gameover-retry" type="button" class="btn-action btn-primary-gold flex-1 py-2.5 text-xs">
+          MAIN LAGI
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 4: SHARE MODAL (BAGIKAN GAME & BAGIKAN SKOR)
+       ===================================================================== -->
+  <div id="share-modal" class="game-overlay share-modal-layer" role="dialog" aria-modal="true" aria-labelledby="share-heading">
+    <div class="arcade-card w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden border-emerald-400/85">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-700/80 bg-slate-950/55">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">📤</span>
+          <div>
+            <div id="share-mode-tag" class="text-[10px] font-extrabold text-emerald-300 uppercase">BAGIKAN HERO ADVENTURE FIGHT</div>
+            <h3 id="share-heading" class="pixel-title text-xs sm:text-base font-extrabold text-white">BAGIKAN SKOR &amp; GAME</h3>
+          </div>
+        </div>
+        <button id="btn-share-x" type="button" class="btn-action btn-neutral w-8 h-8 text-xs">✕</button>
+      </div>
+
+      <div class="p-3.5 sm:p-4 scroll-area flex-1 space-y-3">
+        <div class="flex flex-col sm:flex-row items-center gap-3 bg-slate-950/65 border border-slate-700/80 rounded-xl p-3">
+          <canvas id="share-preview-canvas" width="220" height="110" class="w-full sm:w-52 h-24 rounded-lg border border-slate-700 bg-slate-950 shrink-0"></canvas>
+          <div class="flex-1 w-full text-left space-y-1">
+            <div class="pixel-title text-xs font-black text-amber-300">HERO ADVENTURE FIGHT</div>
+            <div id="share-summary-hero" class="text-xs font-extrabold text-white">Karakter: KNIGHT</div>
+            <div id="share-summary-stats" class="text-[11px] font-bold text-emerald-300">Goblin: 0 • Skor: 0 • Wave 1</div>
+            <div id="share-summary-url" class="text-[10px] text-slate-400 truncate">Tautan game siap dibagikan</div>
+          </div>
+        </div>
+
+        <div>
+          <label for="share-text-preview" class="block text-[11px] font-extrabold text-slate-200 mb-1">
+            Pratinjau Pesan Bagikan:
+          </label>
+          <textarea id="share-text-preview" rows="4" readonly class="w-full rounded-xl bg-slate-950/90 border border-slate-700 text-xs text-slate-100 p-2.5 leading-relaxed focus:outline-none focus:border-emerald-400"></textarea>
+        </div>
+
+        <div id="share-status-banner" class="hidden text-xs font-extrabold rounded-xl px-3 py-2 border border-emerald-400/50 bg-emerald-500/15 text-emerald-200"></div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 px-4 py-3 border-t border-slate-700/80 bg-slate-950/70">
+        <button id="btn-share-native" type="button" class="btn-action btn-emerald text-xs py-2.5 px-3">
+          <span>🚀</span>
+          <span>BAGIKAN SEKARANG</span>
+        </button>
+        <button id="btn-share-copy" type="button" class="btn-action btn-cyan text-xs py-2.5 px-3">
+          <span>📋</span>
+          <span>SALIN TEKS BAGIKAN</span>
+        </button>
+        <button id="btn-share-png" type="button" class="btn-action btn-primary-gold text-xs py-2.5 px-3">
+          <span>🖼</span>
+          <span>UNDUH KARTU SKOR (PNG)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       1. WEB AUDIO SYNTHESIZER
+       ===================================================================== */
+    const sfx = (() => {
+      let ctx = null;
+      let enabled = true;
+
+      function unlock() {
+        if (!enabled) return null;
+        try {
+          if (!ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) ctx = new AC();
+          }
+          if (ctx && ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function playTone(f0, f1, dur, kind = 'square', vol = 0.055, delay = 0) {
+        if (!enabled) return;
+        try {
+          const c = unlock();
+          if (!c) return;
+          const t = c.currentTime + delay;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = kind;
+          osc.frequency.setValueAtTime(f0, t);
+          if (f1 !== null) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+          }
+          gain.gain.setValueAtTime(vol, t);
+          gain.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(t);
+          osc.stop(t + dur);
+        } catch (_) {}
+      }
+
+      return {
+        setEnabled(v) { enabled = Boolean(v); },
+        isEnabled() { return enabled; },
+        tap() { playTone(540, 760, 0.05, 'square', 0.045); },
+        jump() { playTone(210, 530, 0.13, 'square', 0.055); },
+        atkSlash() { playTone(380, 140, 0.09, 'sawtooth', 0.055); },
+        atkShoot() { playTone(620, 290, 0.09, 'triangle', 0.055); },
+        s1() {
+          playTone(340, 680, 0.13, 'triangle', 0.075, 0);
+          playTone(510, 920, 0.15, 'triangle', 0.065, 0.06);
+        },
+        s2() {
+          playTone(175, 52, 0.26, 'sawtooth', 0.085, 0);
+          playTone(115, 42, 0.2, 'square', 0.065, 0.05);
+        },
+        s3() {
+          playTone(260, 410, 0.2, 'triangle', 0.075, 0);
+          playTone(540, 540, 0.16, 'sine', 0.055, 0.07);
+        },
+        ulti() {
+          for (let i = 0; i < 4; i++) {
+            playTone(230 + i * 115, 640 + i * 85, 0.12, 'sawtooth', 0.065, i * 0.06);
+          }
+        },
+        hit() { playTone(155, 68, 0.075, 'square', 0.045); },
+        stun() { playTone(790, 1020, 0.11, 'sine', 0.05); },
+        hurt() { playTone(130, 58, 0.15, 'sawtooth', 0.075); }
+      };
+    })();
+
+    /* =====================================================================
+       2. CHARACTER DEFINITIONS (8 HEROES + BASIC ATTACKS)
+       ===================================================================== */
+    const HERO_LIST = [
+      {
+        id: 'knight',
+        name: 'KNIGHT',
+        sig: 'Aegis Charge',
+        maxHp: 130,
+        atk: 24,
+        def: 14,
+        speed: 215,
+        color: '#94a3b8',
+        fxColor: '#f97316',
+        basicAttack: {
+          mode: 'slash',
+          shortLabel: 'PEDANG',
+          icon: '⚔',
+          name: 'Tebas Pedang',
+          desc: 'Mengayunkan pedang ke depan untuk menebas Goblin jarak dekat (CD 0.5 detik).'
+        },
+        desc: 'Ksatria berbaju zirah baja dengan perisai pelindung, tebasan gempa penyetrum, dan badai topan.',
+        skills: {
+          s1: {
+            code: 'SKILL 1',
+            name: 'Royal Vanguard',
+            cd: 8,
+            desc: 'Perisai + kecepatan gerak 1.5x selama 5 detik.'
+          },
+          s2: {
+            code: 'SKILL 2',
+            name: 'Earthquake Slash',
+            cd: 6,
+            desc: 'Mengayunkan pedang ke tanah, memunculkan efek tanah retak, memberikan damage, dan membuat Goblin terkena Stun.'
+          },
+          s3: {
+            code: 'SKILL 3',
+            name: 'Iron Fortress',
+            cd: 10,
+            desc: 'Meningkatkan Defense 3x lipat (mengurangi damage masuk secara drastis) dengan efek aura perisai baja.'
+          },
+          ulti: {
+            code: 'ULTI',
+            name: 'Cyclone Judgement',
+            cd: 13,
+            desc: 'Berputar cepat di udara/darat seperti tebasan topan area luas di sekitar Knight, memberikan damage beruntun ke semua Goblin di jangkauan sekaligus efek Stun.'
+          }
+        }
+      },
+      {
+        id: 'wizard',
+        name: 'WIZARD',
+        sig: 'Frost Nova',
+        maxHp: 95,
+        atk: 32,
+        def: 6,
+        speed: 205,
+        color: '#3b82f6',
+        fxColor: '#67e8f9',
+        basicAttack: {
+          mode: 'magic',
+          shortLabel: 'SIHIR',
+          icon: '🔮',
+          name: 'Tembakan Sihir',
+          desc: 'Menembakkan proyektil kristal sihir lurus ke arah hadap karakter (CD 0.5 detik).'
+        },
+        desc: 'Penyihir es jarak jauh dengan proyektil beku, ledakan Frost Nova penyetrum, tameng mana, dan badai es.',
+        skills: {
+          s1: {
+            code: 'SKILL 1',
+            name: 'Frost Bolt',
+            cd: 5,
+            desc: 'Menembakkan proyektil kristal es ke depan + gerak 1.5x dan perisai selama 5 detik.'
+          },
+          s2: {
+            code: 'SKILL 2',
+            name: 'Frost Nova',
+            cd: 6.5,
+            desc: 'Meledakkan gelombang es ke tanah, retakan es, damage besar, dan membuat Goblin terkena Stun.'
+          },
+          s3: {
+            code: 'SKILL 3',
+            name: 'Mana Barrier',
+            cd: 9.5,
+            desc: 'Mengaktifkan aura pelindung mana dengan Defense 3x lipat selama 5 detik.'
+          },
+          ulti: {
+            code: 'ULTI',
+            name: 'Glacial Storm',
+            cd: 13,
+            desc: 'Berputar cepat memanggil badai es area luas di sekitar Wizard, damage beruntun dan Stun.'
+          }
+        }
+      },
+      {
+        id: 'archer',
+        name: 'ARCHER',
+        sig: 'Triple Fire Arrow',
+        maxHp: 105,
+        atk: 28,
+        def: 8,
+        speed: 235,
+        color: '#22c55e',
+        fxColor: '#fb923c',
+        basicAttack: {
+          mode: 'arrow',
+          shortLabel: 'PANAH',
+          icon: '🏹',
+          name: 'Tembak Panah',
+          desc: 'Menembakkan anak panah lurus dengan kecepatan tinggi ke arah Goblin (CD 0.5 detik).'
+        },
+        desc: 'Pemanah cepat dengan rentetan 3 panah api, hujan panah penyetrum, langkah angin, dan badai api.',
+        skills: {
+          s1: {
+            code: 'SKILL 1',
+            name: 'Triple Fire Arrow',
+            cd: 5,
+            desc: 'Menembakkan 3 panah api menyebar + kecepatan gerak 1.5x dan perisai selama 5 detik.'
+          },
+          s2: {
+            code: 'SKILL 2',
+            name: 'Volley Strike',
+            cd: 6.5,
+            desc: 'Menghantam area depan dengan retakan api, damage, dan efek Stun pada Goblin.'
+          },
+          s3: {
+            code: 'SKILL 3',
+            name: 'Wind Guard',
+            cd: 9.5,
+            desc: 'Meningkatkan Defense 3x lipat dengan aura angin pelindung selama 5 detik.'
+          },
+          ulti: {
+            code: 'ULTI',
+            name: 'Inferno Cyclone',
+            cd: 13,
+            desc: 'Berputar cepat melepaskan badai tebasan api area luas dengan damage beruntun dan Stun.'
+          }
+        }
+      },
+      {
+        id: 'assassin',
+        name: 'ASSASSIN',
+        sig: 'Shadow Veil',
+        maxHp: 100,
+        atk: 31,
+        def: 7,
+        speed: 250,
+        color: '#334155',
+        fxColor: '#e879f9',
+        basicAttack: {
+          mode: 'shuriken',
+          shortLabel: 'SHURIKEN',
+          icon: '✴',
+          name: 'Lempar Shuriken',
+          desc: 'Melempar shuriken berputar cepat ke arah depan untuk melukai Goblin (CD 0.5 detik).'
+        },
+        desc: 'Pembunuh bayangan lincah dengan lemparan bilah bayangan, tebasan retak penyetrum, tabir bayangan, dan badai hantu.',
+        skills: {
+          s1: {
+            code: 'SKILL 1',
+            name: 'Shadow Dagger',
+            cd: 5,
+            desc: 'Melempar bilah bayangan cepat + gerak 1.5x dan perisai selama 5 detik.'
+          },
+          s2: {
+            code: 'SKILL 2',
+            name: 'Void Cleave',
+            cd: 6,
+            desc: 'Menebas tanah memunculkan retakan bayangan, damage tinggi, dan efek Stun pada Goblin.'
+          },
+          s3: {
+            code: 'SKILL 3',
+            name: 'Shadow Veil',
+            cd: 9.5,
+            desc: 'Meningkatkan Defense 3x lipat dengan aura bayangan pelindung selama 5 detik.'
+          },
+          ulti: {
+            code: 'ULTI',
+            name: 'Phantom Vortex',
+            cd: 13,
+            desc: 'Berputar cepat menebas semua Goblin di sekitar dengan damage beruntun dan Stun.'
+          }
+        }
+      },
+      {
+        id: 'cleric',
+        name: 'CLERIC',
+        sig: 'Holy Light',
+        maxHp: 120,
+        atk: 22,
+        def: 12,
+        speed: 205,
+        color: '#f8fafc',
+        fxColor: '#facc15',
+        basicAttack: {
+          mode: 'holy',
+          shortLabel: 'CAHAYA',
+          icon: '✨',
+          name: 'Bola Cahaya Suci',
+          desc: 'Menembakkan proyektil cahaya suci ke arah depan untuk menghantam Goblin (CD 0.5 detik).'
+        },
+        desc: 'Pendeta suci penyembuh dengan cahaya pemulih HP, hantaman suci penyetrum, tameng ilahi, dan badai cahaya.',
+        skills: {
+          s1: {
+            code: 'SKILL 1',
+            name: 'Holy Light',
+            cd: 7.5,
+            desc: 'Memulihkan HP + perisai dan kecepatan gerak 1.5x selama 5 detik.'
+          },
+          s2: {
+            code: 'SKILL 2',
+            name: 'Divine Quake',
+            cd: 6,
+            desc: 'Menghantam tanah memunculkan retakan cahaya, damage, dan Stun pada Goblin.'
+          },
+          s3: {
+            code: 'SKILL 3',
+            name: 'Sacred Aegis',
+            cd: 10,
+            desc: 'Meningkatkan Defense 3x lipat dengan aura perisai suci selama 5 detik.'
+          },
+          ulti: {
+            code: 'ULTI',
+            name: 'Celestial Tempest',
+            cd: 13,
+            desc: 'Berputar cepat melepaskan gelombang cahaya area luas dengan damage beruntun dan Stun.'
+          }
+        }
+      },
+      {
+        id: 'viking',
+        name: 'VIKING',
+        sig: 'Axe Toss',
+        maxHp: 135,
+        atk: 27,
+        def: 13,
+        speed: 210,
+        color: '#b45309',
+        fxColor: '#f59e0b',
+        basicAttack: {
+          mode: 'axe',
+          shortLabel: 'KAPAK',
+          icon: '🪓',
+          name: 'Tebas Kapak',
+          desc: 'Mengayunkan kapak perang besar untuk menebas Goblin di depan dengan jangkauan luas (CD 0.5 detik).'
+        },
+        desc: 'Pejuang utara tangguh dengan lemparan kapak, hantaman kapak penyetrum, war cry baja, dan badai kapak.',
+        skills: {
+          s1: {
+            code: 'SKILL 1',
+            name: 'Axe Toss',
+            cd: 6,
+            desc: 'Melempar kapak ke depan + gerak 1.5x dan perisai selama 5 detik.'
+          },
+          s2: {
+            code: 'SKILL 2',
+            name: 'Berserker Slam',
+            cd: 6,
+            desc: 'Mengayun ke tanah, memunculkan retakan, damage besar, dan membuat Goblin terkena Stun.'
+          },
+          s3: {
+            code: 'SKILL 3',
+            name: 'Iron Warcry',
+            cd: 10,
+            desc: 'Meningkatkan Defense 3x lipat dengan aura perisai baja selama 5 detik.'
+          },
+          ulti: {
+            code: 'ULTI',
+            name: 'Ragnarok Spin',
+            cd: 13,
+            desc: 'Berputar cepat seperti topan area luas di sekitar Viking, damage beruntun dan Stun.'
+          }
+        }
+      },
+      {
+        id: 'elf',
+        name: 'ELF',
+        sig: 'Nature Bolt',
+        maxHp: 110,
+        atk: 26,
+        def: 9,
+        speed: 230,
+        color: '#4ade80',
+        fxColor: '#34d399',
+        basicAttack: {
+          mode: 'elfArrow',
+          shortLabel: 'PANAH ALAM',
+          icon: '🌿',
+          name: 'Panah Energi Alam',
+          desc: 'Menembakkan panah cahaya zamrud cepat ke arah Goblin di depan (CD 0.5 detik).'
+        },
+        desc: 'Penjaga rimba dengan panah energi alam, retakan duri penyetrum, tameng daun, dan badai alam.',
+        skills: {
+          s1: {
+            code: 'SKILL 1',
+            name: 'Nature Bolt',
+            cd: 5.5,
+            desc: 'Menembakkan proyektil alam + gerak 1.5x dan perisai selama 5 detik.'
+          },
+          s2: {
+            code: 'SKILL 2',
+            name: 'Thorn Shock',
+            cd: 6,
+            desc: 'Menghantam tanah memunculkan retakan, damage, dan membuat Goblin terkena Stun.'
+          },
+          s3: {
+            code: 'SKILL 3',
+            name: 'Sylvan Armor',
+            cd: 9.5,
+            desc: 'Meningkatkan Defense 3x lipat dengan aura pelindung alam selama 5 detik.'
+          },
+          ulti: {
+            code: 'ULTI',
+            name: 'Emerald Cyclone',
+            cd: 13,
+            desc: 'Berputar cepat dengan tebasan topan area luas di sekitar Elf, damage beruntun dan Stun.'
+          }
+        }
+      },
+      {
+        id: 'monk',
+        name: 'MONK',
+        sig: 'Chi Strike',
+        maxHp: 115,
+        atk: 26,
+        def: 11,
+        speed: 225,
+        color: '#ea580c',
+        fxColor: '#fde047',
+        basicAttack: {
+          mode: 'chiPalm',
+          shortLabel: 'TINJU CHI',
+          icon: '👊',
+          name: 'Pukulan Gelombang Chi',
+          desc: 'Melancarkan pukulan bela diri cepat dengan dorongan gelombang chi jarak pendek (CD 0.5 detik).'
+        },
+        desc: 'Petarung tenaga dalam dengan gelombang chi, hantaman bumi penyetrum, tubuh besi, dan badai chi.',
+        skills: {
+          s1: {
+            code: 'SKILL 1',
+            name: 'Chi Strike',
+            cd: 5.5,
+            desc: 'Melepaskan gelombang chi + gerak 1.5x dan perisai selama 5 detik.'
+          },
+          s2: {
+            code: 'SKILL 2',
+            name: 'Earth Palm',
+            cd: 6,
+            desc: 'Menghantam tanah memunculkan retakan, damage, dan membuat Goblin terkena Stun.'
+          },
+          s3: {
+            code: 'SKILL 3',
+            name: 'Iron Body',
+            cd: 9.5,
+            desc: 'Meningkatkan Defense 3x lipat dengan aura perisai baja selama 5 detik.'
+          },
+          ulti: {
+            code: 'ULTI',
+            name: 'Chi Cyclone',
+            cd: 13,
+            desc: 'Berputar cepat seperti tebasan topan area luas di sekitar Monk, damage beruntun dan Stun.'
+          }
+        }
+      }
+    ];
+
+    /* =====================================================================
+       3. PIXEL ART SPRITE RENDERER (ORIGINAL CHARACTER DESIGNS PRESERVED)
+       ===================================================================== */
+    function renderHeroSprite(ctx, charId, cx, cy, scale = 2, facing = 1, crouch = false, t = 0) {
+      ctx.save();
+      const bob = Math.sin(t * 8) * (0.7 * scale);
+      ctx.translate(cx, cy + bob);
+      ctx.scale(facing * scale, scale);
+
+      const rect = (x, y, w, h, col) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y + (crouch ? 4 : 0), w, h);
+      };
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.fillRect(-7, 13, 14, 3);
+
+      // Legs
+      const stride = crouch ? 0 : Math.round(Math.sin(t * 12) * 2);
+      rect(-5, crouch ? 5 : 7, 4, crouch ? 4 : 6, '#1e293b');
+      rect(1, crouch ? 5 : 7, 4, crouch ? 4 : 6, '#1e293b');
+      if (!crouch) {
+        rect(-5, 7 + stride, 4, 4, '#334155');
+        rect(1, 7 - stride, 4, 4, '#334155');
+      }
+
+      // Body
+      const bodyMap = {
+        knight: '#94a3b8',
+        wizard: '#2563eb',
+        archer: '#16a34a',
+        assassin: '#1e293b',
+        cleric: '#f8fafc',
+        viking: '#92400e',
+        elf: '#22c55e',
+        monk: '#ea580c'
+      };
+      rect(-5, 1, 10, crouch ? 5 : 6, bodyMap[charId] || '#94a3b8');
+
+      // Weapon / Prop
+      if (charId === 'knight') {
+        rect(-7, 2, 2, 5, '#ef4444');
+        rect(5, 3, 4, 5, '#38bdf8');
+      } else if (charId === 'wizard') {
+        rect(6, -2, 2, 11, '#d97706');
+        rect(6, -4, 3, 3, '#67e8f9');
+      } else if (charId === 'archer' || charId === 'elf') {
+        rect(5, 1, 2, 7, '#a16207');
+      } else if (charId === 'assassin') {
+        rect(-6, 2, 12, 2, '#e879f9');
+        rect(5, 4, 5, 2, '#cbd5e1');
+      } else if (charId === 'viking') {
+        rect(5, 2, 3, 6, '#cbd5e1');
+      } else if (charId === 'monk') {
+        rect(-5, 4, 10, 2, '#facc15');
+      }
+
+      // Head
+      rect(-4, -7, 8, 8, charId === 'knight' ? '#cbd5e1' : '#fcd34d');
+      if (charId === 'knight') {
+        rect(-5, -8, 10, 8, '#94a3b8');
+        rect(-1, -10, 3, 2, '#f97316');
+        rect(0, -4, 4, 2, '#0f172a');
+      } else if (charId === 'wizard') {
+        rect(-5, -13, 10, 5, '#2563eb');
+        rect(-3, -16, 6, 3, '#3b82f6');
+        rect(1, -4, 2, 2, '#0f172a');
+      } else if (charId === 'archer') {
+        rect(-5, -8, 9, 3, '#92400e');
+        rect(1, -4, 2, 2, '#0f172a');
+      } else if (charId === 'assassin') {
+        rect(-5, -8, 10, 8, '#0f172a');
+        rect(0, -5, 4, 2, '#f43f5e');
+      } else if (charId === 'cleric') {
+        rect(-5, -9, 10, 2, '#facc15');
+        rect(1, -4, 2, 2, '#0f172a');
+      } else if (charId === 'viking') {
+        rect(-5, -8, 10, 3, '#78350f');
+        rect(-6, -11, 2, 4, '#f8fafc');
+        rect(4, -11, 2, 4, '#f8fafc');
+        rect(1, -4, 2, 2, '#0f172a');
+      } else if (charId === 'elf') {
+        rect(-5, -8, 9, 4, '#facc15');
+        rect(-7, -5, 3, 2, '#fcd34d');
+        rect(1, -4, 2, 2, '#0f172a');
+      } else if (charId === 'monk') {
+        rect(-4, -9, 8, 2, '#ea580c');
+        rect(1, -4, 2, 2, '#0f172a');
+      }
+
+      ctx.restore();
+    }
+
+    function renderGoblinSprite(ctx, g, t) {
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      ctx.scale(g.facing, 1);
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.fillRect(-12, 19, 24, 5);
+
+      const step = g.stun > 0 ? 0 : Math.sin(t * 10 + g.id) * 2;
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(-8, 10 + step, 6, 10);
+      ctx.fillRect(2, 10 - step, 6, 10);
+
+      ctx.fillStyle = g.flash > 0 ? '#ffffff' : '#22c55e';
+      ctx.fillRect(-9, -3, 18, 14);
+      ctx.fillStyle = '#7c2d12';
+      ctx.fillRect(-8, -1, 16, 8);
+
+      ctx.fillStyle = g.flash > 0 ? '#ffffff' : '#4ade80';
+      ctx.fillRect(-8, -17, 16, 14);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(-13, -14, 5, 4);
+      ctx.fillRect(8, -14, 5, 4);
+
+      ctx.fillStyle = g.stun > 0 ? '#fde047' : '#dc2626';
+      ctx.fillRect(-4, -12, 3, 3);
+      ctx.fillRect(2, -12, 3, 3);
+
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(9, -6, 5, 16);
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(8, -9, 7, 5);
+
+      ctx.restore();
+
+      if (g.stun > 0) {
+        ctx.save();
+        for (let i = 0; i < 3; i++) {
+          const ang = t * 6 + (i * Math.PI * 2) / 3;
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(g.x + Math.cos(ang) * 12, g.y - 25 + Math.sin(ang) * 4, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      const bw = 28;
+      const bh = 4;
+      const bx = g.x - bw / 2;
+      const by = g.y - 22;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(bx, by, bw * Math.max(0, g.hp / g.maxHp), bh);
+    }
+
+    /* =====================================================================
+       4. STATE & OVERLAY / SCREEN CONTROLLER
+       ===================================================================== */
+    const state = {
+      screen: 'lobby',
+      screenGuardUntil: 0,
+      selectedHeroId: 'knight',
+      pendingHeroId: null,
+      bestGoblins: Number(localStorage.getItem('pha_best_goblins') || 0),
+      landscapeAccepted: false,
+      controlEnabled: true,
+      crouchMode: 'TAHAN', // 'TAHAN' | 'TOGGLE'
+      paused: false
+    };
+
+    const controlsInput = {
+      left: false,
+      right: false,
+      jumpHeld: false,
+      crouchHeld: false,
+      crouchToggled: false
+    };
+
+    function isCrouching() {
+      return state.crouchMode === 'TAHAN' ? controlsInput.crouchHeld : controlsInput.crouchToggled;
+    }
+
+    const screenEls = {
+      lobby: document.getElementById('screen-lobby'),
+      select: document.getElementById('screen-select'),
+      battle: document.getElementById('screen-battle')
+    };
+
+    const overlayEls = {
+      landscape: document.getElementById('landscape-overlay'),
+      verify: document.getElementById('verify-modal'),
+      settings: document.getElementById('settings-modal'),
+      gameover: document.getElementById('gameover-modal'),
+      share: document.getElementById('share-modal')
+    };
+
+    function setOverlayOpen(key, open) {
+      const el = overlayEls[key];
+      if (!el) return;
+      el.classList.toggle('is-open', Boolean(open));
+      if (key === 'settings' || key === 'gameover' || key === 'share') {
+        const anyPauseModalOpen =
+          overlayEls.settings?.classList.contains('is-open') ||
+          overlayEls.gameover?.classList.contains('is-open') ||
+          overlayEls.share?.classList.contains('is-open');
+        state.paused = Boolean(anyPauseModalOpen);
+      }
+    }
+
+    function setActiveScreen(name) {
+      state.screen = name;
+      // Guard prevents ghost-click / double-tap pass-through when switching screens
+      state.screenGuardUntil = performance.now() + 420;
+      Object.entries(screenEls).forEach(([key, el]) => {
+        if (!el) return;
+        el.classList.toggle('is-active', key === name);
+      });
+
+      if (name === 'lobby') {
+        refreshBestRecordUI();
+        buildLobbyStrip();
+      } else if (name === 'select') {
+        buildSelectGrid();
+      } else if (name === 'battle') {
+        fitBattleCanvas();
+      }
+    }
+
+    function refreshBestRecordUI() {
+      const el = document.getElementById('lobby-record-text');
+      if (el) el.textContent = `🏆 REKOR GOBLIN: ${state.bestGoblins}`;
+    }
+
+    /* =====================================================================
+       5. LANDSCAPE WARNING & DISMISSAL
+       ===================================================================== */
+    function checkIsPortrait() {
+      if (window.screen && window.screen.orientation && typeof window.screen.orientation.type === 'string') {
+        if (window.screen.orientation.type.startsWith('portrait')) return true;
+        if (window.screen.orientation.type.startsWith('landscape')) return false;
+      }
+      return window.innerHeight > window.innerWidth;
+    }
+
+    function updateLandscapeStatusText() {
+      const box = document.getElementById('ls-status-box');
+      if (!box) return;
+      if (checkIsPortrait()) {
+        box.textContent = 'Orientasi saat ini: PORTRAIT — Putar HP ke samping atau tekan LANJUTKAN / TETAP MAIN.';
+      } else {
+        box.textContent = 'Orientasi saat ini: LANDSCAPE — Siap dimainkan!';
+      }
+    }
+
+    function dismissLandscapeOverlay() {
+      state.landscapeAccepted = true;
+      state.screenGuardUntil = performance.now() + 360;
+      setOverlayOpen('landscape', false);
+      sfx.tap();
+      if (state.screen === 'battle') {
+        fitBattleCanvas();
+      }
+    }
+
+    async function tryLockLandscapeThenDismiss() {
+      sfx.tap();
+      try {
+        if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+          await document.documentElement.requestFullscreen().catch(() => {});
+        }
+        if (window.screen && window.screen.orientation && typeof window.screen.orientation.lock === 'function') {
+          await window.screen.orientation.lock('landscape').catch(() => {});
+        }
+      } catch (_) {}
+      dismissLandscapeOverlay();
+    }
+
+    function bindFailSafeTap(el, handler, options = {}) {
+      if (!el) return;
+      const respectGuard = Boolean(options.respectScreenGuard);
+      let suppressClickUntil = 0;
+
+      const execute = (ev) => {
+        if (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+        if (respectGuard && performance.now() < state.screenGuardUntil) {
+          return;
+        }
+        handler(ev);
+      };
+
+      el.addEventListener('pointerup', (ev) => {
+        if (ev.pointerType === 'touch' || ev.pointerType === 'pen') {
+          suppressClickUntil = performance.now() + 550;
+          execute(ev);
+        }
+      }, false);
+
+      el.addEventListener('click', (ev) => {
+        if (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+        if (performance.now() < suppressClickUntil) {
+          return;
+        }
+        execute(ev);
+      }, false);
+    }
+
+    bindFailSafeTap(document.getElementById('btn-continue-landscape'), dismissLandscapeOverlay);
+    bindFailSafeTap(document.getElementById('btn-lock-landscape'), tryLockLandscapeThenDismiss);
+    bindFailSafeTap(document.getElementById('btn-lobby-landscape-tip'), () => {
+      sfx.tap();
+      updateLandscapeStatusText();
+      setOverlayOpen('landscape', true);
+    });
+
+    window.addEventListener('resize', () => {
+      updateLandscapeStatusText();
+      if (state.screen === 'battle') fitBattleCanvas();
+    });
+
+    if (window.screen && window.screen.orientation && typeof window.screen.orientation.addEventListener === 'function') {
+      window.screen.orientation.addEventListener('change', updateLandscapeStatusText);
+    }
+
+    /* =====================================================================
+       6. LOBBY, 8-CHARACTER SELECTION & VERIFICATION MODAL
+       ===================================================================== */
+    function buildLobbyStrip() {
+      const strip = document.getElementById('lobby-roster-strip');
+      if (!strip) return;
+      strip.innerHTML = '';
+      HERO_LIST.forEach(h => {
+        const cell = document.createElement('div');
+        cell.className = 'flex flex-col items-center justify-center bg-slate-950/65 border border-slate-700/70 rounded-lg py-1.5 px-1';
+        const c = document.createElement('canvas');
+        c.width = 36;
+        c.height = 36;
+        c.className = 'w-8 h-8 sm:w-9 sm:h-9';
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        renderHeroSprite(ctx, h.id, 18, 22, 1.15, 1, false, 0);
+
+        const lbl = document.createElement('span');
+        lbl.className = 'text-[9px] sm:text-[10px] font-extrabold text-slate-200 truncate max-w-full mt-0.5';
+        lbl.textContent = h.name;
+
+        cell.appendChild(c);
+        cell.appendChild(lbl);
+        strip.appendChild(cell);
+      });
+    }
+
+    function buildSelectGrid() {
+      const grid = document.getElementById('select-heroes-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      HERO_LIST.forEach(hero => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'hero-tile';
+        card.setAttribute('aria-label', `Pilih ${hero.name}`);
+
+        const spriteCanvas = document.createElement('canvas');
+        spriteCanvas.width = 48;
+        spriteCanvas.height = 48;
+        spriteCanvas.className = 'w-10 h-10 sm:w-12 sm:h-12 shrink-0';
+        const sCtx = spriteCanvas.getContext('2d');
+        sCtx.imageSmoothingEnabled = false;
+        renderHeroSprite(sCtx, hero.id, 24, 28, 1.5, 1, false, 0);
+
+        const nameTag = document.createElement('div');
+        nameTag.className = 'pixel-title text-[11px] sm:text-xs font-black text-amber-300 truncate max-w-full';
+        nameTag.textContent = hero.name;
+
+        const sigTag = document.createElement('div');
+        sigTag.className = 'text-[10px] font-bold text-sky-200 bg-slate-950/80 border border-sky-400/35 px-2 py-0.5 rounded-full truncate max-w-full';
+        sigTag.textContent = hero.sig;
+
+        card.appendChild(spriteCanvas);
+        card.appendChild(nameTag);
+        card.appendChild(sigTag);
+
+        bindFailSafeTap(card, () => {
+          sfx.tap();
+          openVerifyModal(hero.id);
+        }, { respectScreenGuard: true });
+
+        grid.appendChild(card);
+      });
+    }
+
+    function openVerifyModal(heroId) {
+      const hero = HERO_LIST.find(h => h.id === heroId) || HERO_LIST[0];
+      state.pendingHeroId = hero.id;
+
+      document.getElementById('verify-heading').textContent = `YAKIN INGIN MEMILIH ${hero.name}?`;
+      document.getElementById('verify-hero-name').textContent = hero.name;
+      document.getElementById('verify-hero-sig').textContent = hero.sig;
+      document.getElementById('verify-hero-desc').textContent = hero.desc;
+
+      document.getElementById('verify-hero-stats').innerHTML = `
+        <span class="bg-emerald-500/15 text-emerald-300 border border-emerald-400/40 px-2 py-0.5 rounded-md">HP ${hero.maxHp}</span>
+        <span class="bg-rose-500/15 text-rose-300 border border-rose-400/40 px-2 py-0.5 rounded-md">ATK ${hero.atk}</span>
+        <span class="bg-indigo-500/15 text-indigo-300 border border-indigo-400/40 px-2 py-0.5 rounded-md">DEF ${hero.def}</span>
+        <span class="bg-amber-500/15 text-amber-300 border border-amber-400/40 px-2 py-0.5 rounded-md">SPD ${hero.speed}</span>
+      `;
+
+      const atkNameEl = document.getElementById('verify-attack-name');
+      const atkDescEl = document.getElementById('verify-attack-desc');
+      if (atkNameEl && hero.basicAttack) {
+        atkNameEl.textContent = `Basic Attack: ${hero.basicAttack.name}`;
+      }
+      if (atkDescEl && hero.basicAttack) {
+        atkDescEl.textContent = hero.basicAttack.desc;
+      }
+
+      const pCanvas = document.getElementById('verify-portrait-canvas');
+      const pCtx = pCanvas.getContext('2d');
+      pCtx.imageSmoothingEnabled = false;
+      pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+      renderHeroSprite(pCtx, hero.id, 36, 42, 2.2, 1, false, 0);
+
+      const skillsGrid = document.getElementById('verify-skills-grid');
+      const order = ['s1', 's2', 's3', 'ulti'];
+      skillsGrid.innerHTML = order.map(k => {
+        const sk = hero.skills[k];
+        const badgeCol = k === 'ulti'
+          ? 'text-amber-300 bg-amber-500/20 border-amber-400/40'
+          : 'text-sky-300 bg-sky-500/15 border-sky-400/35';
+        return `
+          <div class="bg-slate-950/65 border border-slate-700/80 rounded-xl p-2.5">
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <span class="text-xs font-extrabold text-white">${sk.name}</span>
+              <span class="text-[10px] font-black px-1.5 py-0.5 rounded border ${badgeCol}">${sk.code}</span>
+            </div>
+            <p class="text-[11px] text-slate-300 leading-snug">${sk.desc}</p>
+          </div>
+        `;
+      }).join('');
+
+      setOverlayOpen('verify', true);
+    }
+
+    function closeVerifyModal() {
+      sfx.tap();
+      state.pendingHeroId = null;
+      setOverlayOpen('verify', false);
+    }
+
+    function confirmHeroSelection() {
+      sfx.tap();
+      const chosen = state.pendingHeroId || state.selectedHeroId || 'knight';
+      state.selectedHeroId = chosen;
+      state.pendingHeroId = null;
+      setOverlayOpen('verify', false);
+      initBattleSession(chosen);
+      setActiveScreen('battle');
+    }
+
+    bindFailSafeTap(document.getElementById('btn-start-lobby'), () => {
+      sfx.tap();
+      setActiveScreen('select');
+    }, { respectScreenGuard: true });
+    bindFailSafeTap(document.getElementById('btn-select-back-lobby'), () => {
+      sfx.tap();
+      setActiveScreen('lobby');
+    }, { respectScreenGuard: true });
+    bindFailSafeTap(document.getElementById('btn-verify-x'), closeVerifyModal);
+    bindFailSafeTap(document.getElementById('btn-verify-cancel'), closeVerifyModal);
+    bindFailSafeTap(document.getElementById('btn-verify-confirm'), confirmHeroSelection);
+
+    /* =====================================================================
+       7. SETTINGS MODAL (KONTROL ON/OFF, JONGKOK TAHAN/TOGGLE, SUARA)
+       ===================================================================== */
+    function applySettingsUI() {
+      const ctrlBtn = document.getElementById('btn-setting-control');
+      const crouchBtn = document.getElementById('btn-setting-crouch');
+      const crouchHint = document.getElementById('setting-crouch-hint');
+      const soundBtn = document.getElementById('btn-setting-sound');
+      const dpadPanel = document.getElementById('dpad-panel');
+      const skillsPanel = document.getElementById('skills-panel');
+
+      if (ctrlBtn) {
+        ctrlBtn.textContent = state.controlEnabled ? 'KONTROL: ON' : 'KONTROL: OFF';
+        ctrlBtn.className = `btn-action ${state.controlEnabled ? 'btn-cyan' : 'btn-neutral'} text-xs px-3.5 py-2 min-w-[120px]`;
+      }
+
+      if (dpadPanel) dpadPanel.style.display = state.controlEnabled ? 'flex' : 'none';
+      if (skillsPanel) skillsPanel.style.display = state.controlEnabled ? 'flex' : 'none';
+
+      if (crouchBtn) {
+        crouchBtn.textContent = state.crouchMode === 'TAHAN' ? 'JONGKOK: TAHAN' : 'JONGKOK: TOGGLE';
+      }
+      if (crouchHint) {
+        crouchHint.textContent = state.crouchMode === 'TAHAN'
+          ? 'Tahan tombol bawah untuk jongkok'
+          : 'Tekan tombol bawah untuk aktif/nonaktif jongkok';
+      }
+
+      if (soundBtn) {
+        const on = sfx.isEnabled();
+        soundBtn.textContent = on ? 'SUARA: ON' : 'SUARA: OFF';
+        soundBtn.className = `btn-action ${on ? 'btn-emerald' : 'btn-neutral'} text-xs px-3.5 py-2 min-w-[110px]`;
+      }
+    }
+
+    bindFailSafeTap(document.getElementById('btn-battle-settings'), () => {
+      sfx.tap();
+      controlsInput.left = false;
+      controlsInput.right = false;
+      controlsInput.jumpHeld = false;
+      controlsInput.crouchHeld = false;
+      setOverlayOpen('settings', true);
+    });
+
+    bindFailSafeTap(document.getElementById('btn-settings-x'), () => {
+      sfx.tap();
+      setOverlayOpen('settings', false);
+    });
+
+    bindFailSafeTap(document.getElementById('btn-settings-close'), () => {
+      sfx.tap();
+      setOverlayOpen('settings', false);
+    });
+
+    bindFailSafeTap(document.getElementById('btn-setting-control'), () => {
+      state.controlEnabled = !state.controlEnabled;
+      sfx.tap();
+      applySettingsUI();
+    });
+
+    bindFailSafeTap(document.getElementById('btn-setting-crouch'), () => {
+      state.crouchMode = state.crouchMode === 'TAHAN' ? 'TOGGLE' : 'TAHAN';
+      controlsInput.crouchHeld = false;
+      controlsInput.crouchToggled = false;
+      document.getElementById('pad-down')?.classList.remove('is-pressed');
+      sfx.tap();
+      applySettingsUI();
+    });
+
+    bindFailSafeTap(document.getElementById('btn-setting-sound'), () => {
+      sfx.setEnabled(!sfx.isEnabled());
+      if (sfx.isEnabled()) sfx.tap();
+      applySettingsUI();
+    });
+
+    /* =====================================================================
+       8. BATTLE ENGINE (SKY, HILLS, TREES, EARTH, HEROES, BASIC ATTACK & GOBLINS)
+       ===================================================================== */
+    const arenaCanvas = document.getElementById('arena-canvas');
+    const ctx = arenaCanvas.getContext('2d');
+    let battle = null;
+    let prevTime = performance.now();
+
+    function fitBattleCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = arenaCanvas.clientWidth || window.innerWidth;
+      const h = arenaCanvas.clientHeight || window.innerHeight;
+      arenaCanvas.width = Math.max(1, Math.floor(w * dpr));
+      arenaCanvas.height = Math.max(1, Math.floor(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+
+      if (battle) {
+        battle.w = w;
+        battle.h = h;
+        battle.groundY = Math.floor(h * 0.78);
+        battle.hero.y = Math.min(battle.hero.y, battle.groundY - 12);
+        battle.goblins.forEach(g => {
+          g.y = battle.groundY - 19;
+        });
+      }
+    }
+
+    function getCurrentWave(defeatedCount) {
+      return 1 + Math.floor((defeatedCount || 0) / 5);
+    }
+
+    function getCurrentScorePoints(defeatedCount) {
+      const count = defeatedCount || 0;
+      const wave = getCurrentWave(count);
+      return count * 100 + (wave - 1) * 150;
+    }
+
+    function initBattleSession(heroId) {
+      const def = HERO_LIST.find(h => h.id === heroId) || HERO_LIST[0];
+      controlsInput.left = false;
+      controlsInput.right = false;
+      controlsInput.jumpHeld = false;
+      controlsInput.crouchHeld = false;
+      controlsInput.crouchToggled = false;
+      state.paused = false;
+
+      setOverlayOpen('gameover', false);
+      setOverlayOpen('settings', false);
+
+      document.getElementById('skill-sub-1').textContent = def.skills.s1.name.toUpperCase();
+      document.getElementById('skill-sub-2').textContent = def.skills.s2.name.toUpperCase();
+      document.getElementById('skill-sub-3').textContent = def.skills.s3.name.toUpperCase();
+      document.getElementById('skill-sub-ulti').textContent = def.skills.ulti.name.toUpperCase();
+
+      const atkIconEl = document.getElementById('atk-icon');
+      const atkSubEl = document.getElementById('atk-sub-label');
+      if (atkIconEl && def.basicAttack) atkIconEl.textContent = def.basicAttack.icon;
+      if (atkSubEl && def.basicAttack) atkSubEl.textContent = def.basicAttack.shortLabel;
+
+      document.getElementById('hud-name-label').textContent = def.name;
+      const pCanvas = document.getElementById('hud-portrait-canvas');
+      const pCtx = pCanvas.getContext('2d');
+      pCtx.imageSmoothingEnabled = false;
+      pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+      renderHeroSprite(pCtx, def.id, 14, 17, 0.95, 1, false, 0);
+
+      const w = arenaCanvas.clientWidth || window.innerWidth;
+      const h = arenaCanvas.clientHeight || window.innerHeight;
+      const groundY = Math.floor(h * 0.78);
+
+      battle = {
+        def,
+        w,
+        h,
+        groundY,
+        time: 0,
+        shake: 0,
+        shakeMag: 0,
+        defeated: 0,
+        spawnCd: 1.1,
+        nextId: 1,
+        gameOver: false,
+        hero: {
+          x: Math.max(85, w * 0.25),
+          y: groundY - 12,
+          vy: 0,
+          facing: 1,
+          onGround: true,
+          hp: def.maxHp,
+          maxHp: def.maxHp,
+          shield: 0,
+          vanguardTimer: 0,
+          fortressTimer: 0,
+          invulnTimer: 0,
+          cycloneTimer: 0,
+          cycloneTick: 0,
+          attackCd: 0,
+          attackAnimTimer: 0,
+          cd: { s1: 0, s2: 0, s3: 0, ulti: 0 }
+        },
+        goblins: [],
+        bolts: [],
+        fx: [],
+        popups: []
+      };
+
+      spawnGoblinAt(Math.min(w - 110, w * 0.65));
+      spawnGoblinAt(Math.min(w - 50, w * 0.82));
+      fitBattleCanvas();
+      syncBattleHud();
+    }
+
+    function spawnGoblinAt(fixedX = null) {
+      if (!battle) return;
+      const tier = 1 + Math.floor(battle.defeated / 5) * 0.2;
+      const fromRight = Math.random() < 0.75;
+      const x = fixedX !== null ? fixedX : (fromRight ? battle.w + 26 : -26);
+      const maxHp = Math.round(52 * tier);
+      battle.goblins.push({
+        id: battle.nextId++,
+        x,
+        y: battle.groundY - 19,
+        vx: 0,
+        facing: x > battle.hero.x ? -1 : 1,
+        hp: maxHp,
+        maxHp,
+        atk: Math.round(9 * tier),
+        speed: 66 + Math.random() * 24,
+        stun: 0,
+        atkCd: 0.7 + Math.random() * 0.5,
+        flash: 0
+      });
+    }
+
+    function addPopup(x, y, text, color = '#fde047') {
+      if (!battle) return;
+      battle.popups.push({ x, y, text, color, life: 0.85, maxLife: 0.85 });
+    }
+
+    function hitGoblin(g, dmg, stunDur = 0, knockX = 0) {
+      if (!battle || g.hp <= 0) return;
+      const finalDmg = Math.max(1, Math.round(dmg));
+      g.hp -= finalDmg;
+      g.flash = 0.14;
+      if (knockX !== 0) g.vx = knockX;
+
+      if (stunDur > 0) {
+        const freshStun = g.stun <= 0;
+        g.stun = Math.max(g.stun, stunDur);
+        if (freshStun) sfx.stun();
+      }
+
+      addPopup(
+        g.x,
+        g.y - 30,
+        stunDur > 0 ? `-${finalDmg} STUN!` : `-${finalDmg}`,
+        stunDur > 0 ? '#fde047' : '#ffffff'
+      );
+
+      if (g.hp <= 0) {
+        battle.defeated += 1;
+        if (battle.defeated > state.bestGoblins) {
+          state.bestGoblins = battle.defeated;
+          localStorage.setItem('pha_best_goblins', String(state.bestGoblins));
+          refreshBestRecordUI();
+        }
+        battle.fx.push({
+          kind: 'burst',
+          x: g.x,
+          y: g.y,
+          color: '#4ade80',
+          life: 0.35,
+          maxLife: 0.35
+        });
+      }
+    }
+
+    function triggerJumpAction() {
+      if (!battle || state.paused || battle.gameOver) return;
+      const h = battle.hero;
+      if (h.onGround) {
+        h.vy = -520;
+        h.onGround = false;
+        if (state.crouchMode === 'TOGGLE') {
+          controlsInput.crouchToggled = false;
+          document.getElementById('pad-down')?.classList.remove('is-pressed');
+        }
+        sfx.jump();
+      }
+    }
+
+    function triggerBasicAttack() {
+      if (!battle || state.paused || battle.gameOver) return;
+      const h = battle.hero;
+      if (h.attackCd > 0) return;
+
+      h.attackCd = 0.5;
+      h.attackAnimTimer = 0.18;
+      const dir = h.facing;
+      const atk = battle.def.atk;
+      const mode = battle.def.basicAttack?.mode || 'slash';
+
+      if (mode === 'slash' || mode === 'axe' || mode === 'chiPalm') {
+        sfx.atkSlash();
+        const reach = mode === 'axe' ? 74 : (mode === 'chiPalm' ? 68 : 62);
+        const dmgMult = mode === 'axe' ? 1.05 : 0.9;
+        const knock = mode === 'axe' ? 115 : 85;
+
+        battle.fx.push({
+          kind: mode === 'axe' ? 'axeSlash' : (mode === 'chiPalm' ? 'chiWave' : 'swordSlash'),
+          x: h.x + dir * 24,
+          y: h.y - 2,
+          dir,
+          color: battle.def.fxColor,
+          life: 0.2,
+          maxLife: 0.2
+        });
+
+        battle.goblins.forEach(g => {
+          const ahead = (g.x - h.x) * dir;
+          if (ahead >= -12 && ahead <= reach && Math.abs(g.y - h.y) < 52) {
+            hitGoblin(g, atk * dmgMult, 0, dir * knock);
+          }
+        });
+      } else {
+        sfx.atkShoot();
+        const projConfig = {
+          magic: { kind: 'magic', speed: 460, r: 6, color: '#67e8f9', dmgMult: 0.9 },
+          arrow: { kind: 'arrow', speed: 540, r: 6, color: '#fde047', dmgMult: 0.88 },
+          shuriken: { kind: 'shuriken', speed: 520, r: 7, color: '#e879f9', dmgMult: 0.88 },
+          holy: { kind: 'holy', speed: 450, r: 7, color: '#facc15', dmgMult: 0.86 },
+          elfArrow: { kind: 'elfArrow', speed: 540, r: 6, color: '#34d399', dmgMult: 0.88 }
+        }[mode] || { kind: 'orb', speed: 460, r: 6, color: battle.def.fxColor, dmgMult: 0.88 };
+
+        battle.bolts.push({
+          kind: projConfig.kind,
+          x: h.x + dir * 18,
+          y: h.y - 3,
+          vx: dir * projConfig.speed,
+          vy: 0,
+          dir,
+          dmg: Math.round(atk * projConfig.dmgMult),
+          stun: 0,
+          color: projConfig.color,
+          r: projConfig.r,
+          life: 1.15
+        });
+      }
+    }
+
+    function triggerSkillAction(slot) {
+      if (!battle || state.paused || battle.gameOver) return;
+      const h = battle.hero;
+      const sk = battle.def.skills[slot];
+      if (!sk || h.cd[slot] > 0) return;
+
+      h.cd[slot] = sk.cd;
+      const dir = h.facing;
+      const atk = battle.def.atk;
+
+      if (slot === 's1') {
+        sfx.s1();
+        h.vanguardTimer = 5.0;
+        h.shield = Math.max(h.shield, Math.round(h.maxHp * 0.3));
+        if (battle.def.id === 'cleric') {
+          const heal = Math.round(h.maxHp * 0.28);
+          h.hp = Math.min(h.maxHp, h.hp + heal);
+          addPopup(h.x, h.y - 32, `+${heal} HP`, '#4ade80');
+        }
+        if (battle.def.id !== 'knight') {
+          const shots = (battle.def.id === 'archer' || battle.def.id === 'wizard') ? 3 : 1;
+          for (let i = 0; i < shots; i++) {
+            const ang = shots === 1 ? 0 : (i - 1) * 0.14;
+            battle.bolts.push({
+              kind: 'orb',
+              x: h.x + dir * 18,
+              y: h.y - 4,
+              vx: Math.cos(ang) * dir * 430,
+              vy: Math.sin(ang) * 430,
+              dir,
+              dmg: Math.round(atk * 0.85),
+              stun: 0,
+              color: battle.def.fxColor,
+              r: 7,
+              life: 1.2
+            });
+          }
+        }
+        battle.fx.push({
+          kind: 'ring',
+          x: h.x,
+          y: h.y,
+          color: '#38bdf8',
+          r: 24,
+          life: 0.45,
+          maxLife: 0.45
+        });
+        addPopup(h.x, h.y - 42, `${sk.name.toUpperCase()}!`, '#7dd3fc');
+      } else if (slot === 's2') {
+        sfx.s2();
+        battle.shake = 0.25;
+        battle.shakeMag = 7;
+
+        const crackW = 145;
+        battle.fx.push({
+          kind: 'crack',
+          x: h.x + dir * 24,
+          y: battle.groundY,
+          dir,
+          w: crackW,
+          color: battle.def.fxColor,
+          life: 0.65,
+          maxLife: 0.65
+        });
+
+        battle.goblins.forEach(g => {
+          const ahead = (g.x - h.x) * dir;
+          if (ahead >= -25 && ahead <= crackW + 30 && Math.abs(g.y - h.y) < 75) {
+            hitGoblin(g, atk * 1.45, 1.8, dir * 130);
+          }
+        });
+        addPopup(h.x + dir * 28, h.y - 40, 'STUN!', '#fde047');
+      } else if (slot === 's3') {
+        sfx.s3();
+        h.fortressTimer = 5.0;
+        h.shield = Math.max(h.shield, Math.round(h.maxHp * 0.25));
+        battle.fx.push({
+          kind: 'ring',
+          x: h.x,
+          y: h.y,
+          color: '#c084fc',
+          r: 32,
+          life: 0.5,
+          maxLife: 0.5
+        });
+        addPopup(h.x, h.y - 42, `${sk.name.toUpperCase()} (DEF 3x)!`, '#d8b4fe');
+      } else if (slot === 'ulti') {
+        sfx.ulti();
+        h.cycloneTimer = 1.35;
+        h.cycloneTick = 0;
+        h.invulnTimer = Math.max(h.invulnTimer, 1.4);
+        battle.shake = 0.45;
+        battle.shakeMag = 9;
+
+        if (h.onGround) {
+          h.vy = -180;
+          h.onGround = false;
+        }
+
+        battle.fx.push({
+          kind: 'cyclone',
+          x: h.x,
+          y: h.y,
+          r: 125,
+          color: battle.def.fxColor,
+          life: 1.35,
+          maxLife: 1.35
+        });
+        addPopup(h.x, h.y - 48, `ULTI: ${sk.name.toUpperCase()}!`, '#fbbf24');
+      }
+    }
+
+    function stepBattle(dt) {
+      if (!battle || state.paused || battle.gameOver) return;
+      battle.time += dt;
+      const h = battle.hero;
+
+      if (h.attackCd > 0) h.attackCd = Math.max(0, h.attackCd - dt);
+      if (h.attackAnimTimer > 0) h.attackAnimTimer = Math.max(0, h.attackAnimTimer - dt);
+
+      ['s1', 's2', 's3', 'ulti'].forEach(k => {
+        if (h.cd[k] > 0) h.cd[k] = Math.max(0, h.cd[k] - dt);
+      });
+
+      if (h.vanguardTimer > 0) {
+        h.vanguardTimer = Math.max(0, h.vanguardTimer - dt);
+        if (h.vanguardTimer === 0) h.shield = 0;
+      }
+      if (h.fortressTimer > 0) h.fortressTimer = Math.max(0, h.fortressTimer - dt);
+      if (h.invulnTimer > 0) h.invulnTimer = Math.max(0, h.invulnTimer - dt);
+      if (battle.shake > 0) battle.shake = Math.max(0, battle.shake - dt);
+
+      const crouching = isCrouching() && h.onGround;
+      let moveX = 0;
+      if (controlsInput.left) moveX -= 1;
+      if (controlsInput.right) moveX += 1;
+
+      if (moveX !== 0 && h.cycloneTimer <= 0) {
+        h.facing = moveX;
+      }
+
+      const spdMult = (h.vanguardTimer > 0 ? 1.5 : 1.0) * (crouching ? 0.55 : 1.0);
+      h.x += moveX * battle.def.speed * spdMult * dt;
+      h.x = Math.max(24, Math.min(battle.w - 24, h.x));
+
+      h.vy += 1280 * dt;
+      h.y += h.vy * dt;
+      const floorY = battle.groundY - 12;
+      if (h.y >= floorY) {
+        h.y = floorY;
+        h.vy = 0;
+        h.onGround = true;
+      }
+
+      if (h.cycloneTimer > 0) {
+        h.cycloneTimer = Math.max(0, h.cycloneTimer - dt);
+        h.cycloneTick -= dt;
+        const cycFx = battle.fx.find(f => f.kind === 'cyclone');
+        if (cycFx) {
+          cycFx.x = h.x;
+          cycFx.y = h.y;
+        }
+        if (h.cycloneTick <= 0) {
+          h.cycloneTick = 0.24;
+          sfx.hit();
+          battle.goblins.forEach(g => {
+            const dx = g.x - h.x;
+            const dy = g.y - h.y;
+            if (Math.hypot(dx, dy) <= 130) {
+              hitGoblin(g, battle.def.atk * 0.65, 1.5, Math.sign(dx || h.facing) * 90);
+            }
+          });
+        }
+      }
+
+      battle.spawnCd -= dt;
+      const maxGoblins = 5 + Math.min(5, Math.floor(battle.defeated / 4));
+      if (battle.spawnCd <= 0 && battle.goblins.length < maxGoblins) {
+        battle.spawnCd = Math.max(1.4, 2.7 - battle.defeated * 0.05);
+        spawnGoblinAt();
+      }
+
+      battle.goblins.forEach(g => {
+        if (g.flash > 0) g.flash = Math.max(0, g.flash - dt);
+        if (g.atkCd > 0) g.atkCd = Math.max(0, g.atkCd - dt);
+
+        if (Math.abs(g.vx) > 2) {
+          g.x += g.vx * dt;
+          g.vx *= Math.pow(0.04, dt);
+          g.x = Math.max(20, Math.min(battle.w - 20, g.x));
+        }
+
+        if (g.stun > 0) {
+          g.stun = Math.max(0, g.stun - dt);
+          return;
+        }
+
+        const dx = h.x - g.x;
+        g.facing = dx >= 0 ? 1 : -1;
+        if (Math.abs(dx) > 34) {
+          g.x += g.facing * g.speed * dt;
+        } else if (g.atkCd <= 0 && Math.abs(h.y - g.y) < 42) {
+          g.atkCd = 1.25;
+          if (h.invulnTimer <= 0) {
+            const effDef = battle.def.def * (h.fortressTimer > 0 ? 3 : 1);
+            const red = effDef / (effDef + 26);
+            let taken = Math.max(2, Math.round(g.atk * (1 - red)));
+
+            if (h.shield > 0) {
+              const abs = Math.min(h.shield, taken);
+              h.shield -= abs;
+              taken -= abs;
+              addPopup(h.x, h.y - 34, `SHIELD -${abs}`, '#38bdf8');
+            }
+
+            if (taken > 0) {
+              h.hp = Math.max(0, h.hp - taken);
+              h.invulnTimer = 0.45;
+              sfx.hurt();
+              addPopup(h.x, h.y - 26, `-${taken}`, '#fb7185');
+            }
+
+            if (h.hp <= 0 && !battle.gameOver) {
+              battle.gameOver = true;
+              const finalScore = getCurrentScorePoints(battle.defeated);
+              document.getElementById('gameover-goblin-total').textContent = String(battle.defeated);
+              document.getElementById('gameover-score-total').textContent = String(finalScore);
+              setOverlayOpen('gameover', true);
+            }
+          }
+        }
+      });
+
+      battle.goblins = battle.goblins.filter(g => g.hp > 0);
+
+      battle.bolts.forEach(b => {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.life -= dt;
+        for (const g of battle.goblins) {
+          if (g.hp > 0 && Math.hypot(g.x - b.x, g.y - b.y) < b.r + 18) {
+            hitGoblin(g, b.dmg, b.stun, Math.sign(b.vx || 1) * 85);
+            b.life = 0;
+            break;
+          }
+        }
+      });
+      battle.bolts = battle.bolts.filter(b => b.life > 0 && b.x > -40 && b.x < battle.w + 40);
+
+      battle.fx.forEach(f => {
+        f.life -= dt;
+        if (f.kind === 'ring') f.r += 90 * dt;
+      });
+      battle.fx = battle.fx.filter(f => f.life > 0);
+
+      battle.popups.forEach(p => {
+        p.y -= 34 * dt;
+        p.life -= dt;
+      });
+      battle.popups = battle.popups.filter(p => p.life > 0);
+
+      syncBattleHud();
+    }
+
+    function drawBattleScene() {
+      if (!battle) return;
+      const { w, h, groundY, hero } = battle;
+
+      ctx.save();
+      if (battle.shake > 0) {
+        ctx.translate(
+          (Math.random() - 0.5) * 2 * battle.shakeMag,
+          (Math.random() - 0.5) * 2 * battle.shakeMag
+        );
+      }
+
+      // Bright cyan pixel sky (Original Background Preserved)
+      ctx.fillStyle = '#5ec8e5';
+      ctx.fillRect(0, 0, w, groundY);
+
+      // Sun
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(w - 92, 54, 24, 24);
+
+      // Clouds
+      ctx.fillStyle = '#ffffff';
+      const cl1 = ((battle.time * 12) % (w + 140)) - 70;
+      ctx.fillRect(cl1, 58, 56, 14);
+      ctx.fillRect(cl1 + 10, 50, 32, 10);
+
+      const cl2 = ((battle.time * 8 + w * 0.55) % (w + 140)) - 70;
+      ctx.fillRect(cl2, 82, 64, 14);
+      ctx.fillRect(cl2 + 14, 74, 34, 10);
+
+      // Hills & forest trees
+      ctx.fillStyle = '#4ade80';
+      for (let hx = 0; hx < w + 120; hx += 120) {
+        ctx.fillRect(hx, groundY - 44, 120, 44);
+        ctx.fillRect(hx + 24, groundY - 62, 72, 20);
+      }
+
+      for (let tx = 48; tx < w; tx += 155) {
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(tx - 4, groundY - 26, 8, 26);
+        ctx.fillStyle = '#15803d';
+        ctx.fillRect(tx - 16, groundY - 44, 32, 20);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(tx - 12, groundY - 54, 24, 12);
+      }
+
+      // Ground
+      ctx.fillStyle = '#7c4a27';
+      ctx.fillRect(0, groundY, w, h - groundY);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(0, groundY, w, 10);
+      ctx.fillStyle = '#16a34a';
+      ctx.fillRect(0, groundY + 10, w, 4);
+
+      // Effects
+      battle.fx.forEach(f => {
+        const a = Math.max(0, f.life / f.maxLife);
+        ctx.save();
+        ctx.globalAlpha = a;
+        if (f.kind === 'swordSlash') {
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(f.x - f.dir * 8, f.y, 28, f.dir > 0 ? -0.95 : Math.PI - 0.95, f.dir > 0 ? 0.95 : Math.PI + 0.95);
+          ctx.stroke();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(f.x - f.dir * 4, f.y, 33, f.dir > 0 ? -0.75 : Math.PI - 0.75, f.dir > 0 ? 0.75 : Math.PI + 0.75);
+          ctx.stroke();
+        } else if (f.kind === 'axeSlash') {
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(f.x - f.dir * 6, f.y - 2, 34, f.dir > 0 ? -1.1 : Math.PI - 1.1, f.dir > 0 ? 1.1 : Math.PI + 1.1);
+          ctx.stroke();
+          ctx.strokeStyle = '#fef3c7';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(f.x - f.dir * 2, f.y - 2, 39, f.dir > 0 ? -0.8 : Math.PI - 0.8, f.dir > 0 ? 0.8 : Math.PI + 0.8);
+          ctx.stroke();
+        } else if (f.kind === 'chiWave') {
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 3.5;
+          const shift = (1 - a) * 18 * f.dir;
+          ctx.beginPath();
+          ctx.arc(f.x + shift, f.y, 20 + (1 - a) * 10, f.dir > 0 ? -0.8 : Math.PI - 0.8, f.dir > 0 ? 0.8 : Math.PI + 0.8);
+          ctx.stroke();
+        } else if (f.kind === 'crack') {
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 3;
+          for (let i = 0; i < 6; i++) {
+            const cx = f.x + f.dir * ((i / 6) * f.w);
+            ctx.beginPath();
+            ctx.moveTo(cx, f.y + 2);
+            ctx.lineTo(cx + f.dir * 10, f.y + 11);
+            ctx.lineTo(cx - f.dir * 5, f.y + 18);
+            ctx.stroke();
+          }
+          ctx.fillStyle = f.color;
+          ctx.fillRect(Math.min(f.x, f.x + f.dir * f.w), f.y - 6, f.w, 8);
+        } else if (f.kind === 'ring') {
+          ctx.strokeStyle = f.color;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (f.kind === 'cyclone') {
+          ctx.strokeStyle = f.color;
+          ctx.lineWidth = 4;
+          for (let r = 0; r < 3; r++) {
+            const rad = 34 + r * 36;
+            const ang = battle.time * 18 + r * 1.4;
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, rad, ang, ang + Math.PI * 1.25);
+            ctx.stroke();
+          }
+        } else if (f.kind === 'burst') {
+          ctx.fillStyle = f.color;
+          for (let k = 0; k < 6; k++) {
+            const ang = (k * Math.PI) / 3;
+            ctx.fillRect(f.x + Math.cos(ang) * (1 - a) * 28, f.y + Math.sin(ang) * (1 - a) * 28, 7, 7);
+          }
+        }
+        ctx.restore();
+      });
+
+      // Goblins
+      battle.goblins.forEach(g => renderGoblinSprite(ctx, g, battle.time));
+
+      // Buff auras & hero
+      if (hero.fortressTimer > 0) {
+        ctx.save();
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(hero.x, hero.y, 24, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (hero.vanguardTimer > 0 || hero.shield > 0) {
+        ctx.save();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(hero.x - 16, hero.y - 21, 32, 36);
+        ctx.restore();
+      }
+
+      const spinFacing = hero.cycloneTimer > 0
+        ? (Math.cos(battle.time * 28) >= 0 ? 1 : -1)
+        : hero.facing;
+      const lungeOffset = hero.attackAnimTimer > 0 ? hero.facing * 4 : 0;
+      renderHeroSprite(
+        ctx,
+        battle.def.id,
+        hero.x + lungeOffset,
+        hero.y,
+        1.85,
+        spinFacing,
+        isCrouching() && hero.onGround,
+        battle.time
+      );
+
+      // Projectiles (Magic, Arrows, Shuriken, Holy Light, Nature Arrow & Skill Bolts)
+      battle.bolts.forEach(b => {
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        if (b.kind === 'arrow' || b.kind === 'elfArrow') {
+          const dir = b.dir || Math.sign(b.vx || 1);
+          ctx.scale(dir, 1);
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(-10, -1.5, 16, 3);
+          ctx.fillStyle = b.color;
+          ctx.fillRect(5, -3.5, 6, 7);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(-12, -3, 4, 6);
+        } else if (b.kind === 'shuriken') {
+          ctx.rotate(battle.time * 26);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(-7, -2, 14, 4);
+          ctx.fillRect(-2, -7, 4, 14);
+          ctx.fillStyle = b.color;
+          ctx.fillRect(-2.5, -2.5, 5, 5);
+        } else if (b.kind === 'magic' || b.kind === 'holy') {
+          ctx.fillStyle = b.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, b.r + 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(2, b.r - 2), 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = b.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+
+      // Popups
+      battle.popups.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.font = '900 12px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(p.text, p.x + 1.5, p.y + 1.5);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, p.x, p.y);
+        ctx.restore();
+      });
+
+      ctx.restore();
+    }
+
+    function syncBattleHud() {
+      if (!battle) return;
+      const h = battle.hero;
+      document.getElementById('hud-hp-label').textContent = `${h.hp}/${h.maxHp}`;
+      const pct = Math.max(0, Math.min(100, (h.hp / h.maxHp) * 100));
+      document.getElementById('hud-hp-fill').style.width = `${pct}%`;
+      document.getElementById('hud-goblin-score').textContent = String(battle.defeated);
+      const ptsEl = document.getElementById('hud-battle-points');
+      if (ptsEl) ptsEl.textContent = String(getCurrentScorePoints(battle.defeated));
+      const waveEl = document.getElementById('hud-wave-label');
+      if (waveEl) waveEl.textContent = `WAVE ${getCurrentWave(battle.defeated)}`;
+
+      const buffs = [];
+      if (h.vanguardTimer > 0) buffs.push(`⚡ SPD 1.5x (${h.vanguardTimer.toFixed(1)}s)`);
+      if (h.shield > 0) buffs.push(`🛡 SHIELD ${h.shield}`);
+      if (h.fortressTimer > 0) buffs.push(`🏰 DEF 3x (${h.fortressTimer.toFixed(1)}s)`);
+      document.getElementById('hud-active-buffs').innerHTML = buffs
+        .map(b => `<span class="text-[10px] font-extrabold bg-slate-900/90 text-amber-200 border border-amber-400/50 px-2 py-0.5 rounded-full">${b}</span>`)
+        .join('');
+
+      const atkBtn = document.getElementById('btn-basic-attack');
+      const atkMask = document.getElementById('atk-cd-mask');
+      if (atkBtn && atkMask) {
+        if (h.attackCd > 0) {
+          atkBtn.classList.add('is-cd');
+          atkMask.classList.add('show-cd');
+          atkMask.textContent = `${h.attackCd.toFixed(1)}s`;
+        } else {
+          atkBtn.classList.remove('is-cd');
+          atkMask.classList.remove('show-cd');
+          atkMask.textContent = '';
+        }
+      }
+
+      const map = [
+        ['s1', 'skill-btn-1', 'skill-cd-1'],
+        ['s2', 'skill-btn-2', 'skill-cd-2'],
+        ['s3', 'skill-btn-3', 'skill-cd-3'],
+        ['ulti', 'skill-btn-ulti', 'skill-cd-ulti']
+      ];
+      map.forEach(([slot, btnId, cdId]) => {
+        const rem = h.cd[slot];
+        const btn = document.getElementById(btnId);
+        const mask = document.getElementById(cdId);
+        if (!btn || !mask) return;
+        if (rem > 0) {
+          btn.classList.add('is-cd');
+          mask.classList.add('show-cd');
+          mask.textContent = `${rem.toFixed(1)}s`;
+        } else {
+          btn.classList.remove('is-cd');
+          mask.classList.remove('show-cd');
+          mask.textContent = '';
+        }
+      });
+    }
+
+    /* =====================================================================
+       8B. SHARE MODAL, CLIPBOARD & SCORE CARD PNG GENERATOR
+       ===================================================================== */
+    let shareContextSource = 'lobby';
+
+    function getSharePayload() {
+      const hero = HERO_LIST.find(x => x.id === state.selectedHeroId) || HERO_LIST[0];
+      const activeBattle = battle && state.screen === 'battle';
+      const goblinCount = activeBattle ? battle.defeated : state.bestGoblins;
+      const wave = getCurrentWave(goblinCount);
+      const score = getCurrentScorePoints(goblinCount);
+      let pageUrl = '';
+      try {
+        if (window.location && window.location.href && window.location.href.startsWith('http')) {
+          pageUrl = window.location.href;
+        }
+      } catch (_) {
+        pageUrl = '';
+      }
+
+      const headline = shareContextSource === 'lobby'
+        ? `Mainkan Hero Adventure Fight! Rekorku: ${goblinCount} Goblin (Skor ${score}, Wave ${wave}) pakai ${hero.name}.`
+        : `Skorku di Hero Adventure Fight: ${goblinCount} Goblin dikalahkan | Skor ${score} | Wave ${wave} (${hero.name})!`;
+
+      const fullText = pageUrl
+        ? `${headline}\nMain di sini: ${pageUrl}`
+        : `${headline}\nAyo adu skor di Hero Adventure Fight!`;
+
+      return {
+        hero,
+        goblinCount,
+        wave,
+        score,
+        bestGoblins: Math.max(state.bestGoblins, goblinCount),
+        pageUrl,
+        fullText
+      };
+    }
+
+    function setShareStatusMessage(msg, isError = false) {
+      const banner = document.getElementById('share-status-banner');
+      if (!banner) return;
+      banner.textContent = msg;
+      banner.classList.remove('hidden');
+      banner.className = isError
+        ? 'text-xs font-extrabold rounded-xl px-3 py-2 border border-rose-400/50 bg-rose-500/15 text-rose-200'
+        : 'text-xs font-extrabold rounded-xl px-3 py-2 border border-emerald-400/50 bg-emerald-500/15 text-emerald-200';
+    }
+
+    function renderShareCardCanvas(targetCanvas, payload, scaleMultiplier = 1) {
+      if (!targetCanvas) return;
+      const baseW = 440;
+      const baseH = 220;
+      targetCanvas.width = Math.round(baseW * scaleMultiplier);
+      targetCanvas.height = Math.round(baseH * scaleMultiplier);
+      const sctx = targetCanvas.getContext('2d');
+      sctx.save();
+      sctx.scale(scaleMultiplier, scaleMultiplier);
+      sctx.imageSmoothingEnabled = false;
+
+      // Pixel sky & ground backdrop matching Hero Adventure Fight
+      sctx.fillStyle = '#5ec8e5';
+      sctx.fillRect(0, 0, baseW, 152);
+      sctx.fillStyle = '#fde047';
+      sctx.fillRect(baseW - 56, 22, 20, 20);
+      sctx.fillStyle = '#ffffff';
+      sctx.fillRect(46, 28, 44, 10);
+      sctx.fillRect(54, 22, 24, 7);
+      sctx.fillRect(240, 42, 52, 10);
+
+      sctx.fillStyle = '#4ade80';
+      sctx.fillRect(0, 122, baseW, 30);
+      sctx.fillStyle = '#78350f';
+      sctx.fillRect(390, 128, 7, 24);
+      sctx.fillStyle = '#16a34a';
+      sctx.fillRect(379, 114, 29, 16);
+
+      sctx.fillStyle = '#7c4a27';
+      sctx.fillRect(0, 152, baseW, baseH - 152);
+      sctx.fillStyle = '#22c55e';
+      sctx.fillRect(0, 152, baseW, 9);
+
+      // Dark header plate
+      sctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      sctx.fillRect(14, 14, baseW - 28, 130);
+      sctx.strokeStyle = '#fbbf24';
+      sctx.lineWidth = 3;
+      sctx.strokeRect(14, 14, baseW - 28, 130);
+
+      // Hero sprite preview on left
+      renderHeroSprite(sctx, payload.hero.id, 66, 82, 3.1, 1, false, 0);
+
+      // Text details
+      sctx.fillStyle = '#fbbf24';
+      sctx.font = '900 15px monospace';
+      sctx.fillText('HERO ADVENTURE FIGHT', 118, 40);
+
+      sctx.fillStyle = '#ffffff';
+      sctx.font = '800 13px system-ui, sans-serif';
+      sctx.fillText(`KARAKTER: ${payload.hero.name} (${payload.hero.sig})`, 118, 63);
+
+      sctx.fillStyle = '#4ade80';
+      sctx.font = '900 14px system-ui, sans-serif';
+      sctx.fillText(`GOBLIN: ${payload.goblinCount}   |   SKOR: ${payload.score}   |   WAVE ${payload.wave}`, 118, 90);
+
+      sctx.fillStyle = '#7dd3fc';
+      sctx.font = '700 11px system-ui, sans-serif';
+      sctx.fillText(`REKOR TERBAIK: ${payload.bestGoblins} GOBLIN`, 118, 114);
+
+      sctx.fillStyle = '#fde68a';
+      sctx.font = '800 11px system-ui, sans-serif';
+      sctx.fillText('Ayo mainkan & kalahkan gelombang Goblin!', 118, 134);
+
+      sctx.fillStyle = '#f8fafc';
+      sctx.font = '800 11px monospace';
+      sctx.fillText('KARTU SKOR RESMI • HERO ADVENTURE FIGHT', 22, 184);
+
+      sctx.restore();
+    }
+
+    function openShareModal(source = 'lobby') {
+      shareContextSource = source;
+      controlsInput.left = false;
+      controlsInput.right = false;
+      controlsInput.jumpHeld = false;
+      controlsInput.crouchHeld = false;
+
+      const payload = getSharePayload();
+      const isGameShare = source === 'lobby';
+      document.getElementById('share-mode-tag').textContent = isGameShare
+        ? 'BAGIKAN GAME HERO ADVENTURE FIGHT'
+        : 'BAGIKAN SKOR PERTARUNGAN';
+      document.getElementById('share-heading').textContent = isGameShare
+        ? 'BAGIKAN GAME'
+        : 'BAGIKAN SKOR';
+      document.getElementById('share-summary-hero').textContent = `Karakter: ${payload.hero.name} (${payload.hero.sig})`;
+      document.getElementById('share-summary-stats').textContent =
+        `Goblin: ${payload.goblinCount} • Skor: ${payload.score} • Wave ${payload.wave}`;
+      document.getElementById('share-summary-url').textContent = payload.pageUrl
+        ? `Tautan: ${payload.pageUrl}`
+        : 'Siap disalin sebagai teks & kartu PNG';
+      document.getElementById('share-text-preview').value = payload.fullText;
+
+      const statusBanner = document.getElementById('share-status-banner');
+      if (statusBanner) statusBanner.classList.add('hidden');
+
+      renderShareCardCanvas(document.getElementById('share-preview-canvas'), payload, 1);
+      setOverlayOpen('share', true);
+    }
+
+    function copyTextFallback(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return Boolean(ok);
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function handleNativeShare() {
+      sfx.tap();
+      const payload = getSharePayload();
+      try {
+        if (navigator.share && typeof navigator.share === 'function') {
+          const shareData = {
+            title: 'Hero Adventure Fight',
+            text: payload.fullText
+          };
+          if (payload.pageUrl) shareData.url = payload.pageUrl;
+          await navigator.share(shareData);
+          setShareStatusMessage('Berhasil membuka menu bagikan Hero Adventure Fight!');
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          setShareStatusMessage('Berbagi dibatalkan. Kamu tetap bisa menyalin teks atau mengunduh kartu PNG.');
+          return;
+        }
+      }
+
+      const copied = copyTextFallback(payload.fullText);
+      if (copied) {
+        setShareStatusMessage('Perangkat tidak mendukung bagikan langsung — teks sudah disalin ke clipboard!');
+      } else {
+        setShareStatusMessage('Silakan salin teks dari kolom pratinjau atau unduh kartu skor PNG.', true);
+      }
+    }
+
+    function handleCopyShareText() {
+      sfx.tap();
+      const textarea = document.getElementById('share-text-preview');
+      const text = textarea ? textarea.value : getSharePayload().fullText;
+      const copied = copyTextFallback(text);
+      if (copied) {
+        setShareStatusMessage('Teks bagikan berhasil disalin ke clipboard!');
+      } else if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text)
+          .then(() => setShareStatusMessage('Teks bagikan berhasil disalin ke clipboard!'))
+          .catch(() => setShareStatusMessage('Gagal menyalin otomatis. Tekan lama teks lalu pilih Salin.', true));
+      } else {
+        setShareStatusMessage('Gagal menyalin otomatis. Tekan lama teks lalu pilih Salin.', true);
+      }
+    }
+
+    function handleDownloadScorePng() {
+      sfx.tap();
+      try {
+        const payload = getSharePayload();
+        const exportCanvas = document.createElement('canvas');
+        renderShareCardCanvas(exportCanvas, payload, 2);
+        const dataUrl = exportCanvas.toDataURL('image/png');
+        const link = document.createElement('a');
+        link.download = `hero-adventure-fight-${payload.hero.id}-skor-${payload.score}.png`;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setShareStatusMessage('Kartu skor PNG berhasil diunduh!');
+      } catch (_) {
+        setShareStatusMessage('Tidak dapat mengunduh PNG di browser ini.', true);
+      }
+    }
+
+    bindFailSafeTap(document.getElementById('btn-lobby-share'), () => {
+      sfx.tap();
+      openShareModal('lobby');
+    });
+    bindFailSafeTap(document.getElementById('btn-lobby-share-cta'), () => {
+      sfx.tap();
+      openShareModal('lobby');
+    });
+    bindFailSafeTap(document.getElementById('btn-battle-share'), () => {
+      sfx.tap();
+      openShareModal('battle');
+    });
+    bindFailSafeTap(document.getElementById('btn-gameover-share'), () => {
+      sfx.tap();
+      openShareModal('gameover');
+    });
+    bindFailSafeTap(document.getElementById('btn-share-x'), () => {
+      sfx.tap();
+      setOverlayOpen('share', false);
+    });
+    bindFailSafeTap(document.getElementById('btn-share-native'), handleNativeShare);
+    bindFailSafeTap(document.getElementById('btn-share-copy'), handleCopyShareText);
+    bindFailSafeTap(document.getElementById('btn-share-png'), handleDownloadScorePng);
+
+    /* =====================================================================
+       9. D-PAD, BASIC ATTACK, SKILL BUTTONS, GAME OVER & KEYBOARD BINDINGS
+       ===================================================================== */
+    function bindHoldButton(el, onDown, onUp) {
+      if (!el) return;
+      const down = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        el.classList.add('is-pressed');
+        onDown();
+      };
+      const up = (ev) => {
+        if (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+        el.classList.remove('is-pressed');
+        if (onUp) onUp();
+      };
+      el.addEventListener('pointerdown', down, false);
+      el.addEventListener('pointerup', up, false);
+      el.addEventListener('pointercancel', up, false);
+      el.addEventListener('pointerleave', up, false);
+      el.addEventListener('touchstart', down, { passive: false });
+      el.addEventListener('touchend', up, { passive: false });
+      el.addEventListener('touchcancel', up, { passive: false });
+      el.addEventListener('mousedown', down, false);
+      window.addEventListener('mouseup', up, false);
+    }
+
+    bindHoldButton(document.getElementById('pad-left'), () => { controlsInput.left = true; }, () => { controlsInput.left = false; });
+    bindHoldButton(document.getElementById('pad-right'), () => { controlsInput.right = true; }, () => { controlsInput.right = false; });
+    bindHoldButton(document.getElementById('pad-up'), () => {
+      if (!controlsInput.jumpHeld) {
+        controlsInput.jumpHeld = true;
+        triggerJumpAction();
+      }
+    }, () => {
+      controlsInput.jumpHeld = false;
+    });
+
+    const padDownEl = document.getElementById('pad-down');
+    if (padDownEl) {
+      const handleCrouchDown = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (state.crouchMode === 'TAHAN') {
+          controlsInput.crouchHeld = true;
+          padDownEl.classList.add('is-pressed');
+        } else {
+          controlsInput.crouchToggled = !controlsInput.crouchToggled;
+          padDownEl.classList.toggle('is-pressed', controlsInput.crouchToggled);
+          sfx.tap();
+        }
+      };
+      const handleCrouchUp = (ev) => {
+        if (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+        if (state.crouchMode === 'TAHAN') {
+          controlsInput.crouchHeld = false;
+          padDownEl.classList.remove('is-pressed');
+        }
+      };
+      padDownEl.addEventListener('pointerdown', handleCrouchDown, false);
+      padDownEl.addEventListener('pointerup', handleCrouchUp, false);
+      padDownEl.addEventListener('pointercancel', handleCrouchUp, false);
+      padDownEl.addEventListener('pointerleave', handleCrouchUp, false);
+      padDownEl.addEventListener('touchstart', handleCrouchDown, { passive: false });
+      padDownEl.addEventListener('touchend', handleCrouchUp, { passive: false });
+      padDownEl.addEventListener('touchcancel', handleCrouchUp, { passive: false });
+      padDownEl.addEventListener('mousedown', handleCrouchDown, false);
+      window.addEventListener('mouseup', handleCrouchUp, false);
+    }
+
+    bindFailSafeTap(document.getElementById('btn-basic-attack'), () => triggerBasicAttack());
+    bindFailSafeTap(document.getElementById('skill-btn-1'), () => triggerSkillAction('s1'));
+    bindFailSafeTap(document.getElementById('skill-btn-2'), () => triggerSkillAction('s2'));
+    bindFailSafeTap(document.getElementById('skill-btn-3'), () => triggerSkillAction('s3'));
+    bindFailSafeTap(document.getElementById('skill-btn-ulti'), () => triggerSkillAction('ulti'));
+
+    bindFailSafeTap(document.getElementById('btn-battle-to-lobby'), () => {
+      sfx.tap();
+      setOverlayOpen('settings', false);
+      setOverlayOpen('gameover', false);
+      setActiveScreen('lobby');
+    });
+
+    bindFailSafeTap(document.getElementById('btn-gameover-lobby'), () => {
+      sfx.tap();
+      setOverlayOpen('gameover', false);
+      setActiveScreen('lobby');
+    });
+
+    bindFailSafeTap(document.getElementById('btn-gameover-retry'), () => {
+      sfx.tap();
+      setOverlayOpen('gameover', false);
+      initBattleSession(state.selectedHeroId);
+      setActiveScreen('battle');
+    });
+
+    window.addEventListener('keydown', (ev) => {
+      if (state.screen !== 'battle') return;
+      const code = ev.code;
+      if (code === 'ArrowLeft' || code === 'KeyA') controlsInput.left = true;
+      else if (code === 'ArrowRight' || code === 'KeyD') controlsInput.right = true;
+      else if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') {
+        if (!controlsInput.jumpHeld) {
+          controlsInput.jumpHeld = true;
+          triggerJumpAction();
+        }
+      } else if (code === 'ArrowDown' || code === 'KeyS') {
+        if (state.crouchMode === 'TAHAN') {
+          controlsInput.crouchHeld = true;
+        } else if (!ev.repeat) {
+          controlsInput.crouchToggled = !controlsInput.crouchToggled;
+        }
+      } else if (!ev.repeat && (code === 'KeyJ' || code === 'KeyZ' || code === 'Enter')) triggerBasicAttack();
+      else if (!ev.repeat && (code === 'Digit1' || code === 'Numpad1')) triggerSkillAction('s1');
+      else if (!ev.repeat && (code === 'Digit2' || code === 'Numpad2')) triggerSkillAction('s2');
+      else if (!ev.repeat && (code === 'Digit3' || code === 'Numpad3')) triggerSkillAction('s3');
+      else if (!ev.repeat && (code === 'Digit4' || code === 'Numpad4' || code === 'KeyE' || code === 'KeyQ' || code === 'KeyU')) triggerSkillAction('ulti');
+    });
+
+    window.addEventListener('keyup', (ev) => {
+      const code = ev.code;
+      if (code === 'ArrowLeft' || code === 'KeyA') controlsInput.left = false;
+      else if (code === 'ArrowRight' || code === 'KeyD') controlsInput.right = false;
+      else if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') controlsInput.jumpHeld = false;
+      else if (code === 'ArrowDown' || code === 'KeyS') {
+        if (state.crouchMode === 'TAHAN') controlsInput.crouchHeld = false;
+      }
+    });
+
+    /* =====================================================================
+       10. MAIN ANIMATION LOOP & BOOTSTRAP
+       ===================================================================== */
+    function frameLoop(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
+      prevTime = now;
+
+      if (state.screen === 'battle' && battle) {
+        stepBattle(dt);
+        drawBattleScene();
+      }
+
+      requestAnimationFrame(frameLoop);
+    }
+
+    applySettingsUI();
+    refreshBestRecordUI();
+    buildLobbyStrip();
+    updateLandscapeStatusText();
+    setOverlayOpen('landscape', true);
+    setActiveScreen('lobby');
+    requestAnimationFrame(frameLoop);
+  </script>
+</body>
+</html>
