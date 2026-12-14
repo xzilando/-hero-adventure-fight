@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hero Adventure Fight</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b1120;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+    }
+
+    .pixel-title {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      letter-spacing: 0.05em;
+    }
+
+    .game-screen {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: none !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+      z-index: 10;
+      overflow: hidden;
+    }
+
+    .game-screen.is-active {
+      display: flex !important;
+      pointer-events: auto !important;
+      visibility: visible !important;
+    }
+
+    .game-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: none !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      background: rgba(5, 9, 18, 0.86);
+      backdrop-filter: blur(6px);
+    }
+
+    .game-overlay.is-open {
+      display: flex !important;
+      pointer-events: auto !important;
+      visibility: visible !important;
+    }
+
+    #landscape-overlay {
+      z-index: 99999;
+      background: linear-gradient(160deg, rgba(10, 17, 34, 0.97) 0%, rgba(18, 28, 54, 0.97) 100%);
+    }
+
+    #landscape-overlay.is-open {
+      display: flex !important;
+      pointer-events: auto !important;
+      visibility: visible !important;
+    }
+
+    #landscape-overlay button,
+    #landscape-overlay button * {
+      pointer-events: auto !important;
+      touch-action: manipulation;
+    }
+
+    .modal-layer {
+      z-index: 500;
+    }
+
+    .share-modal-layer {
+      z-index: 900;
+    }
+
+    .arcade-card {
+      background: linear-gradient(180deg, #1e2d4d 0%, #141f36 100%);
+      border: 2px solid #3d568c;
+      border-radius: 16px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .btn-action {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      pointer-events: auto !important;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .btn-action > span {
+      pointer-events: none;
+    }
+
+    .btn-action:active:not(:disabled) {
+      transform: translateY(3px) scale(0.98);
+    }
+
+    .btn-action:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      filter: grayscale(0.7);
+    }
+
+    .btn-primary-gold {
+      background: linear-gradient(180deg, #fbbf24 0%, #ea580c 100%);
+      color: #090d16;
+      border: 2px solid #fde68a;
+      box-shadow: 0 5px 0 #7c2d12, 0 10px 22px rgba(234, 88, 12, 0.35);
+    }
+
+    .btn-cyan {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #061326;
+      border: 2px solid #bae6fd;
+      box-shadow: 0 4px 0 #0c4a6e;
+    }
+
+    .btn-emerald {
+      background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+      color: #041812;
+      border: 2px solid #a7f3d0;
+      box-shadow: 0 4px 0 #064e3b;
+    }
+
+    .btn-neutral {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      color: #f8fafc;
+      border: 2px solid #64748b;
+      box-shadow: 0 4px 0 #0f172a;
+    }
+
+    .btn-danger {
+      background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+      color: #ffffff;
+      border: 2px solid #fecdd3;
+      box-shadow: 0 4px 0 #881337;
+    }
+
+    @keyframes rotateHint {
+      0%, 100% { transform: rotate(-18deg); }
+      50% { transform: rotate(18deg); }
+    }
+
+    .rotate-device-anim {
+      animation: rotateHint 1.8s ease-in-out infinite;
+    }
+
+    .heroes-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    @media (max-width: 680px) and (orientation: portrait) {
+      .heroes-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .hero-tile {
+      background: linear-gradient(180deg, #223458 0%, #16223b 100%);
+      border: 2px solid #3e5991;
+      border-radius: 12px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      pointer-events: auto !important;
+      touch-action: manipulation;
+      min-height: 0;
+      overflow: hidden;
+      transition: transform 0.09s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .hero-tile:hover {
+      border-color: #fbbf24;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .hero-tile:active {
+      transform: scale(0.97);
+    }
+
+    #arena-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      image-rendering: pixelated;
+    }
+
+    .hud-layer {
+      position: relative;
+      z-index: 20;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .hud-interactive {
+      pointer-events: auto !important;
+    }
+
+    .pad-btn {
+      width: 56px;
+      height: 46px;
+      border-radius: 11px;
+      background: rgba(15, 23, 42, 0.86);
+      border: 2px solid rgba(148, 163, 184, 0.72);
+      color: #f8fafc;
+      font-weight: 900;
+      font-size: 11px;
+      line-height: 1.05;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 0 rgba(2, 6, 23, 0.88);
+      touch-action: none;
+      cursor: pointer;
+      pointer-events: auto !important;
+    }
+
+    @media (min-width: 768px) {
+      .pad-btn {
+        width: 66px;
+        height: 54px;
+        font-size: 12px;
+      }
+    }
+
+    .pad-btn.is-pressed {
+      background: rgba(56, 189, 248, 0.36);
+      border-color: #7dd3fc;
+      transform: translateY(2px);
+    }
+
+    .skill-pad-btn {
+      position: relative;
+      width: 66px;
+      height: 44px;
+      border-radius: 12px;
+      color: #ffffff;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: none;
+      cursor: pointer;
+      pointer-events: auto !important;
+      box-shadow: 0 4px 0 rgba(2, 6, 23, 0.88);
+      transition: transform 0.08s ease;
+    }
+
+    @media (min-width: 768px) {
+      .skill-pad-btn {
+        width: 78px;
+        height: 50px;
+      }
+    }
+
+    .skill-pad-btn:active:not(.is-cd) {
+      transform: translateY(2px) scale(0.96);
+    }
+
+    .skill-pad-btn.is-cd {
+      filter: grayscale(0.55) brightness(0.75);
+    }
+
+    .attack-pad-btn {
+      position: relative;
+      width: 74px;
+      height: 74px;
+      border-radius: 9999px;
+      color: #090d16;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: none;
+      cursor: pointer;
+      pointer-events: auto !important;
+      background: linear-gradient(180deg, #fde047 0%, #f97316 100%);
+      border: 3px solid #fef08a;
+      box-shadow: 0 5px 0 #7c2d12, 0 8px 18px rgba(0, 0, 0, 0.55);
+      transition: transform 0.07s ease;
+    }
+
+    @media (min-width: 768px) {
+      .attack-pad-btn {
+        width: 86px;
+        height: 86px;
+      }
+    }
+
+    .attack-pad-btn:active:not(.is-cd) {
+      transform: translateY(3px) scale(0.95);
+    }
+
+    .attack-pad-btn.is-cd {
+      filter: grayscale(0.55) brightness(0.75);
+    }
+
+    .skill-cd-mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 13, 22, 0.74);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 900;
+      color: #fde047;
+      pointer-events: none;
+    }
+
+    .skill-cd-mask.show-cd {
+      display: flex;
+    }
+
+    .scroll-area {
+      overflow-y: auto;
+    }
+    .scroll-area::-webkit-scrollbar {
+      width: 6px;
+    }
+    .scroll-area::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="landscape-overlay" class="game-overlay is-open" role="dialog" aria-modal="true" aria-labelledby="ls-heading">
+    <div class="arcade-card w-full max-w-md p-4 sm:p-5 text-center border-amber-400/85">
+      <div class="mx-auto mb-3 w-14 h-14 rounded-2xl bg-amber-400/15 border-2 border-amber-400 flex items-center justify-center rotate-device-anim">
+        <svg class="w-8 h-8 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="6" width="18" height="12" rx="2"></rect>
+          <path d="M8 18v2"></path>
+          <path d="M16 18v2"></path>
+        </svg>
+      </div>
+
+      <div class="inline-block px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/60 text-amber-300 text-[11px] font-extrabold mb-2">
+        PERINGATAN ORIENTASI LANDSCAPE
+      </div>
+
+      <h2 id="ls-heading" class="pixel-title text-sm sm:text-base font-black text-white mb-2">
+        GUNAKAN MODE <span class="text-amber-400">LANDSCAPE</span>
+      </h2>
+
+      <p id="ls-message" class="text-xs sm:text-sm text-slate-200 leading-relaxed mb-3">
+        Putar perangkat ke posisi <strong class="text-sky-300">LANDSCAPE (mendatar)</strong> agar kontrol kiri-kanan, lompat, jongkok, attack, serta skill 1-3 &amp; ULTI tampil penuh dan nyaman ditekan.
+      </p>
+
+      <div id="ls-status-box" class="text-xs font-semibold text-amber-200 bg-slate-950/75 border border-slate-700/90 rounded-xl px-3 py-2 mb-3.5">
+        Mengecek orientasi layar...
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button id="btn-lock-landscape" type="button" class="btn-action btn-cyan flex-1 py-2.5 px-3 text-xs">
+          <span>🔒</span>
+          <span>KUNCI LANDSCAPE</span>
+        </button>
+        <button id="btn-continue-landscape" type="button" class="btn-action btn-primary-gold flex-1 py-2.5 px-3 text-xs">
+          <span>▶</span>
+          <span>LANJUTKAN / TETAP MAIN</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <section id="screen-lobby" class="game-screen is-active flex-col items-center justify-between p-3 sm:p-5">
+    <div class="w-full max-w-4xl flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 bg-slate-900/80 border border-slate-700/80 rounded-xl px-3 py-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        <span class="text-[11px] sm:text-xs font-extrabold text-slate-200">LOBBY UTAMA</span>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap justify-end">
+        <div id="lobby-record-text" class="bg-amber-400/15 border border-amber-400/50 text-amber-300 text-[11px] sm:text-xs font-extrabold px-3 py-1.5 rounded-xl">
+          🏆 REKOR SKOR: 0
+        </div>
+        <button id="btn-lobby-share" type="button" class="btn-action btn-emerald text-[11px] sm:text-xs px-3 py-1.5">
+          <span>🔗</span>
+          <span>BAGIKAN GAME</span>
+        </button>
+        <button id="btn-lobby-landscape-tip" type="button" class="btn-action btn-neutral text-[11px] sm:text-xs px-3 py-1.5">
+          <span>🔄</span>
+          <span>LANDSCAPE</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="w-full max-w-3xl flex flex-col items-center text-center my-auto py-2">
+      <div class="px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/40 text-sky-300 text-[11px] font-bold mb-2">
+        MODE CERITA (5 BAB / 50 WAVE) • MODE TAK TERBATAS • SHOP TIAP 10 WAVE
+      </div>
+
+      <h1 class="pixel-title text-xl sm:text-3xl md:text-4xl font-black text-white drop-shadow-[0_4px_0_rgba(15,23,42,0.95)] mb-2">
+        HERO <span class="text-amber-400">ADVENTURE</span> FIGHT
+      </h1>
+
+      <p class="text-xs sm:text-sm text-slate-300 max-w-xl mb-3.5 px-2">
+        Pilih heromu, tentukan <strong class="text-amber-300">Mode Cerita</strong> (5 bab sampai Wave 50) atau <strong class="text-sky-300">Mode Tak Terbatas</strong>, kumpulkan koin, dan belanja di Shop tiap 10 wave!
+      </p>
+
+      <div class="arcade-card w-full p-2.5 sm:p-3 mb-4">
+        <div id="lobby-roster-strip" class="grid grid-cols-8 gap-1.5 sm:gap-2"></div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button id="btn-start-lobby" type="button" class="btn-action btn-primary-gold pixel-title text-sm sm:text-lg px-10 sm:px-14 py-3.5 sm:py-4">
+          <span>▶</span>
+          <span>MULAI</span>
+        </button>
+        <button id="btn-lobby-share-cta" type="button" class="btn-action btn-emerald text-xs sm:text-sm px-5 py-3.5 sm:py-4">
+          <span>📤</span>
+          <span>BAGIKAN GAME</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="w-full max-w-4xl text-center text-[11px] text-slate-400">
+      Kontrol: Kiri/Kanan (A/D atau ←/→), Lompat (W/↑/Space), Jongkok Hindar Panah Skeleton (S/↓), Attack CD 0.5s (J/Z/Enter), Skill 1-3 (1-3) &amp; ULTI (E/Q/U/4)
+    </div>
+  </section>
+
+  <section id="screen-select" class="game-screen flex-col p-2.5 sm:p-4 gap-2 sm:gap-3">
+    <div class="w-full max-w-6xl mx-auto flex items-center justify-between gap-2 shrink-0">
+      <button id="btn-select-back-lobby" type="button" class="btn-action btn-neutral text-xs px-3 py-2">
+        <span>←</span>
+        <span>LOBBY</span>
+      </button>
+
+      <div class="pixel-title text-xs sm:text-base font-extrabold text-amber-300 bg-slate-900/90 border-2 border-amber-400/50
